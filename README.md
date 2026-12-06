@@ -84,6 +84,16 @@ The theoretical and architectural foundations of this project are detailed in th
 3. **Format must not manufacture content.** No output contract may require a field the evidence cannot fill.
 4. **Attention is a finite resource.** Optimize for confident decisions per unit of human attention.
 
+---
+
+## 🔬 Research Philosophy
+
+Going forward, I would hold Code Director to four standards: intellectual honesty, reproducibility, computational discipline and willingness to abandon our own ideas when evidence contradicts them.
+
+We should never become so attached to our architecture that we stop questioning it.
+
+Code Director is a workflow we use, a hypothesis we investigate, and a tool we improve through evidence. It is not a methodology everyone must follow.
+
 <br />
 
 *For detailed instructions on running the tools, reproducing the experiments, or reviewing the market studies, please navigate to the specific `README.md` files located inside each sub-directory.*
