@@ -47,7 +47,8 @@ Notes:
 Gemini CLI reads `GEMINI.md` at the project root as standing instructions.
 Copy [GEMINI.md](GEMINI.md) from this directory into your project root (or
 merge its contents into your existing one). It states the workflow: draft
-the scope, wait for approval, work inside the fence, report from evidence.
+the agreement, clarify only material ambiguity or risk, capture the baseline,
+work, and report from evidence.
 
 ## 3. Prove it works — the before/after test
 

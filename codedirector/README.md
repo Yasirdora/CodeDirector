@@ -14,14 +14,18 @@ that must hold — "these APIs don't change," "these tests still pass,"
 repo, one you can read and edit.
 
 Then the work happens inside it — a script, a coding agent, your own
-edits. `cdir` watches every file the work touches, blocks nothing on its
-own, and afterwards shows you exactly what happened: what changed, what
-stayed inside the agreement, which promises it could verify, and which
-nobody could verify. The answer comes in plain English first; the
+edits. `cdir` compares the observable repository state with the task baseline.
+The run wrapper does not block edits or automatically revert them; optional
+edit hooks can block some tool calls. The report shows observed changes, what
+stayed inside the agreement, which promises it could verify, and what
+remains unchecked. Transient edits, external effects and some ignored paths
+may escape observation. The answer comes in plain English first; the
 evidence sits underneath for when you want it.
 
 ```
 cdir lock new "make the preview feel instant, don't touch export"
+# Review the draft, then activate the authorized scope (use the actual ID):
+cdir lock activate IL-0001
 cdir run IL-0001 -- <the command that does the work>
 cdir report IL-0001
 ```
@@ -46,8 +50,8 @@ misunderstood. The premium is prompt-side: skill instructions, the scope
 draft, richer working context. The fence itself — hooks, locks,
 verification, reports — is deterministic code and costs **zero** tokens.
 
-This is a correctness-for-tokens trade, not a free lunch. For trivial
-one-file edits the skill's fast lane keeps the ceremony small; for anything
+This is a correctness-for-tokens trade, not a free lunch. For clear, low-risk edits the skill avoids redundant confirmation and
+reuses the emitted report; for anything
 that would hurt if built wrong, one avoided misunderstanding usually costs
 more than the premium. Data and its limits:
 [intent-experiment/EXPERIMENT.md](../intent-experiment/EXPERIMENT.md).
@@ -163,14 +167,14 @@ and follows the workflow without being reminded.
 **3. One-off — just tell it.** No setup at all; paste this into the chat:
 
 ```
-This project has cdir installed. Read its README first, then follow its
-workflow for my request: draft a Vibe Check and wait for my approval
-before editing, work inside the approved scope, finish with cdir report.
+This project has cdir installed. Follow the codedirector skill: draft and
+seal an agreement within my authorization, capture a baseline, work,
+and report the evidence. Ask only about material ambiguity or risk.
 ```
 
-Whichever hook you use, the flow from your side stays the same: you say what
-you want, the agent shows you the scope before touching code, and you get a
-Change Report afterwards.
+Whichever hook you use, the flow from your side stays the same: you state the goal, the agent summarizes the agreement, and you get a
+Change Report afterwards. A clear low-risk request does not need a second
+confirmation.
 
 ### Apple projects
 
@@ -394,8 +398,9 @@ Verified execution inside an active Lock:
    out-of-budget. Pre-existing dirt is not billed to the command — but an
    earlier attempt's change IS. Denied or out-of-budget changes are
    violations; nothing is auto-reverted (`cdir undo` is offered).
-   `--allow-expand` is the logged override for scope growth only — a broken
-   KEEP clause still fails;
+   `--allow-expand` is the logged override for budget growth only — explicit
+   DENY, broken KEEP and required-check violations still fail. A later
+   changed tree does not inherit the earlier expansion approval;
 5. **run the verification ladder** (see below) against the baseline;
 6. write the run record (including the full verification result) to
    `.codedirector/runs/`, update the lock status (`verified` / `failed` /

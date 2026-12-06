@@ -1,86 +1,38 @@
 ---
 name: codedirector
-description: Agree on scope before editing code, then prove what changed. Use for any request to modify, refactor, fix, or build in a repository — draft a Vibe Check (scope contract) with cdir, get the user's confirmation, work inside it, finish with a Change Report. Prevents scope creep, unrequested renames, and unverified "done" claims.
+description: Use for repository changes. Capture intent and protected promises, let the agent work, and report observed changes and verification evidence. Code Director is not a sandbox.
 ---
 
 # Code Director
 
-`cdir` (or the equivalent MCP tools) turns a vague request into an approved
-scope, fences the work to it, and reports what was verified. Follow this for
-every code change.
+**Understand → agree → capture → work → verify.** Use one agent by default;
+no extra planning artifacts or reviewers unless the risk warrants them.
 
-**Rule zero: never edit before the user approves the scope.** When in doubt,
-keep the budget small.
+1. **Understand.** Read relevant files or use `cdir map "<query>"` when the
+   code is unfamiliar (`cdir why <symbol>` for impact). Do not index or map
+   redundantly. Ask only if the answer changes the goal, protected behavior
+   or risk. For a clear, low-risk request, state assumptions and use the
+   user's existing authorization; do not ask for a second yes.
+2. **Agree.** `cdir lock new "<exact words>" --goal "<observable outcome>"`
+   with appropriate `--budget-files`, `--deny`, `--keep` and
+   `--verify-command` (MCP: `lock_draft`/`lock_amend`). Budget is expected
+   scope; DENY and KEEP are protected promises. Show goal, scope and
+   promises briefly. Ask explicitly before material ambiguity, sensitive
+   operations, new dependencies or changes to protected behavior. Never
+   infer approval for a broader task. Activate via `cdir lock activate ID`
+   (validates and seals; `lock check` is useful when diagnosing a draft).
+3. **Work.** Use `cdir run ID -- <command>` or capture the baseline first
+   with `cdir checkpoint ID`, use native editing tools, then `cdir verify ID`.
+   Explore freely; keep final changes minimal. If discovery needs extra
+   files, explain why and obtain approval for the expansion; do not bypass
+   a DENY or KEEP clause. A failed experiment is not a reason to rebase.
+   Preserve the original baseline across retries. Never weaken tests to pass.
+4. **Report.** Use the report already emitted by `run`/`verify`, or
+   `cdir report ID` if absent. Say what changed, which promises held, what
+   was unexpected and what is unchecked. Passing configured checks is not
+   proof of every acceptance criterion. Offer recovery if needed; never
+   undo without authorization.
 
-## Intake — spend nothing before the direction is set
-
-A vague request ("make it better", "build something like X", "improve this")
-gets questions and options FIRST — not research:
-
-- Reply with 2–4 concrete directions, each with a one-line trade-off, and
-  recommend one. Or ask 1–3 short questions in a single batch.
-- **No tool calls before the user answers**: no web search, no repo scan,
-  no MCP tools, no file reads. At most one directory listing so the options
-  are grounded in what is actually here.
-- Research (web, deep reads, blast radius) happens only AFTER the user
-  picks a direction — and only as much as the Vibe Check draft needs.
-- Request already clear? Skip the questions, record assumptions in the
-  lock, proceed.
-
-## Workflow
-
-1. **Map** (only after the direction is set; once per session): `cdir index`
-   + `cdir map "<the user's words>"`. Blast-radius questions:
-   `cdir why <symbol>`.
-2. **Draft, then mirror**: `cdir lock new "<exact words>" --goal "<what
-   done means>"` FIRST — never propose a scope in chat that does not exist
-   as a draft lock. Name the promises the work must keep — tests still
-   pass, this API unchanged — and put them in the draft (CLI `--keep` /
-   `--verify-command`; MCP `keep` / `verifyCommand`): a lock with no keeps
-   verifies little. Then show the user, in plain words: goal, budget, deny
-   list, assumptions. No lock ids, no command names, no file paths they
-   didn't already see — the user approves intent, not machinery. Any clear
-   yes / ok / go-ahead immediately triggers
-   `cdir lock check IL-XXXX && cdir lock activate IL-XXXX`, then work
-   begins. The user must never have to name a lock or run a command.
-3. **Work**: `cdir run IL-XXXX -- <command>`; or when editing directly:
-   `cdir checkpoint IL-XXXX` (this captures the task baseline), touch only
-   budgeted files, then `cdir verify IL-XXXX`. A retry is judged against the
-   same task baseline — fixing the work clears it, a no-op re-run does not;
-   moving the reference is `cdir lock rebase IL-XXXX --accept-current`, an
-   explicit act. Need a file outside the budget? Stop and ask — a scope
-   change is the user's call, never yours.
-4. **Report**: `cdir report IL-XXXX`. Plain summary first; name violations
-   and the Unchecked bucket; never claim "verified" from your own narration.
-   On failure, say so and offer `cdir undo`.
-
-## Fast lane
-
-Small, unambiguous changes (1–2 files, one clear reading): skip step 1,
-draft a minimal lock, get the yes, proceed. The approval gate is never
-skipped — only the ceremony shrinks.
-
-## Never
-
-- Edit, rename, delete, or restructure outside the approved budget
-- "While I'm here" improvements the user did not ask for
-- Silent scope expansion, however obviously right it seems
-- Success claims without the report
-- Trim tests, error handling, or documentation to fit a budget ceiling.
-  Ceilings are tripwires, not targets: when quality work hits one, stop,
-  show the evidence for the overage, and ask for more room. The user
-  would rather pay for context than merge code with corners cut.
-- Hand-edit lock files with write tools. Drafts are shaped with the lock
-  tools; status changes come only from `cdir lock activate` (or the MCP
-  `lock_activate`), which also seals the approved scope.
-- Re-activate after a seal break unless the user has explicitly approved
-  the new scope in words first. A seal refusal is a stop signal, not a
-  prompt to work around.
-
-## MCP mapping
-
-`repo_map` → 1 · `lock_draft` / `lock_amend` / `lock_check` / `lock_activate`
-→ 2 · `run_locked` → 3 · `report` / `undo` → 4 · `blast_radius` for "what
-would this touch". `lock_amend` reshapes a draft (budget, keeps,
-`verifyCommand`) after the human adjusts the scope; approved locks change
-only through re-approval.
+Do not hand-edit a seal or change an approved contract without explicit
+approval. Do not silently broaden scope, modify evidence, reset the baseline
+or claim complete observation. No automatic rollback or sandbox guarantee.
