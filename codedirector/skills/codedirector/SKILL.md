@@ -5,8 +5,13 @@ description: Use for repository changes. Capture intent and protected promises, 
 
 # Code Director
 
-**Understand → agree → capture → work → verify.** Use one agent by default;
-no extra planning artifacts or reviewers unless the risk warrants them.
+**Understand → agree → capture → work → verify.** Choose assurance before
+editing based on risk, complexity and uncertainty, not agent count. Use
+deterministic checks where sufficient. For security, data loss, public
+contracts, consequential refactors or uncertain behavior, plan independent
+verification or review before implementation; reassess on discovery. If
+independence is unavailable, name the gap and seek human review. Do not
+claim assurance you did not obtain.
 
 1. **Understand.** Read relevant files or use `cdir map "<query>"` when the
    code is unfamiliar (`cdir why <symbol>` for impact). Do not index or map
@@ -26,11 +31,13 @@ no extra planning artifacts or reviewers unless the risk warrants them.
    Explore freely; keep final changes minimal. If discovery needs extra
    files, explain why and obtain approval for the expansion; do not bypass
    a DENY or KEEP clause. A failed experiment is not a reason to rebase.
-   Preserve the original baseline across retries. Never weaken tests to pass.
+   Preserve the original baseline across retries. Never weaken tests to pass;
+   explain intentional check changes and review them independently.
 4. **Report.** Use the report already emitted by `run`/`verify`, or
    `cdir report ID` if absent. Say what changed, which promises held, what
-   was unexpected and what is unchecked. Passing configured checks is not
-   proof of every acceptance criterion. Offer recovery if needed; never
+   was unexpected, which checks or evidence changed, and what is unchecked.
+   Distinguish goal achievement, preservation and observed scope. Passing
+   configured checks is not proof of every acceptance criterion. Offer recovery if needed; never
    undo without authorization.
 
 Do not hand-edit a seal or change an approved contract without explicit

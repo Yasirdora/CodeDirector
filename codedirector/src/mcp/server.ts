@@ -229,7 +229,8 @@ function withRootParam(schema: Record<string, unknown>): Record<string, unknown>
 
 const WORKFLOW =
   "Understand intent, draft and seal the agreement, capture the baseline, work, then report evidence. " +
-  "Ask only about material ambiguity, sensitive changes or scope expansion; a clear low-risk request authorizes that exact task.";
+  "Ask only about material ambiguity, sensitive changes or scope expansion; a clear low-risk request authorizes that exact task. " +
+  "Choose assurance before editing by risk, complexity and uncertainty; plan independent review/checks for consequential work, and disclose gaps if unavailable.";
 
 const TOOLS: ToolDef[] = [
   {

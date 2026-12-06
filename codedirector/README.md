@@ -4,6 +4,8 @@
 
 # Code Director (`cdir`)
 
+**Research preview** — a workflow I use, not a proven methodology or security boundary.
+
 **Say what you want done — and what must stay untouched. cdir runs the work, watches what moves, and tells you what it checked — and what it couldn't.**
 
 ## What is this?
@@ -36,24 +38,23 @@ claims shown, not narrated.
 
 ## The principle
 
-**You state what must be true. cdir finds out whether it is.** It does
-not take an agent's word for it: it maps the repository, computes what a
-change could affect, holds the work to the scope you approved, and marks
-every claim with how it was checked.
+**You state what must be true. cdir checks what it can establish.** It
+compares observed changes with the approved scope and marks claims by their
+evidence. Choose independent checks or review before consequential changes;
+if that assurance is unavailable, report the gap. Passing checks alone does
+not establish goal achievement or unchanged behavior outside the coverage.
 
 ## What it costs (read this first)
 
-**Code Director uses more tokens than a raw agent.** In the pilot benchmark
-(9 paired tasks), directed runs cost **+72% total tokens** and bought 9/9
-correctness against 7/9 raw — two tasks the unguided agent genuinely
-misunderstood. The premium is prompt-side: skill instructions, the scope
-draft, richer working context. The fence itself — hooks, locks,
-verification, reports — is deterministic code and costs **zero** tokens.
+In the small pilot (9 paired tasks), directed runs used **72% more tokens**
+with 9/9 correct outcomes against 7/9 raw. Neither group recorded unintended
+edits, so this is not evidence of improved regression prevention. The CLI's
+mechanical checks require no LLM inference; their output and agent-facing
+instructions do consume context tokens when read by an agent.
 
-This is a correctness-for-tokens trade, not a free lunch. For clear, low-risk edits the skill avoids redundant confirmation and
-reuses the emitted report; for anything
-that would hurt if built wrong, one avoided misunderstanding usually costs
-more than the premium. Data and its limits:
+The leaner current workflow has not yet been benchmarked for token savings.
+For higher-risk work, independent assurance may be worth the extra cost;
+we have not measured that trade-off yet. Data and limitations:
 [intent-experiment/EXPERIMENT.md](../intent-experiment/EXPERIMENT.md).
 
 ## Evidence classes
@@ -335,7 +336,8 @@ the re-approval of an active, verified or failed Lock whose content changed
 
 `abandon` closes a Lock for good — from any status except abandoned. It sets
 `status: abandoned`, records the required `--reason` as a confirmed user
-assumption (`abandoned: <reason>`), and re-pins the seal; an abandoned Lock never
+assumption (`abandoned: <reason>`), and re-pins an intact approval seal only;
+an abandoned Lock never
 runs again, and a report on it does not reopen it. It never touches the work
 tree: if the Lock's last run changed files that are still uncommitted, it lists
 them and says how to keep (commit) or drop (`git checkout -- <files>`, `cdir undo`) them.

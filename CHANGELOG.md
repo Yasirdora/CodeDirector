@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — research preview and proportionate assurance
+
+- Position Code Director as an evolving workflow, not a finished methodology.
+  Select assurance before implementation by risk, complexity and uncertainty;
+  independent review is expected for consequential changes, not postponed
+  until the implementing agent reports failure. No automatic agent fan-out.
+- Bind reusable verification results to the goal, acceptance criteria, KEEP
+  clauses and verification command/settings. An old or changed agreement
+  triggers fresh checks; scope-only amendments can still reuse prior checks.
+- Ordinary Lock saves no longer refresh approval. Current reports validate
+  seals even when reusing checks and refuse stale status writes. Runs record
+  agreement drift and preserve the edited agreement instead of overwriting it.
+- Clearly separate goal judgment from checked promises; unsupported held
+  claims are not counted as evidenced passes. Flag changes to recognized
+  verification inputs as review signals, not proof of weakened tests.
+- Add research notes and regression coverage. No new dependencies or version bump.
+
 ## Unreleased — lean execution and accountable changes
 
 - Reduce unnecessary clarification, repeated mapping and duplicate report requests.
