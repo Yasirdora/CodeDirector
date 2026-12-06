@@ -1,14 +1,18 @@
 <div align="center">
   <img src="codedirector/brand/logo.svg" width="200" alt="Code Director logo" />
   <h1>Code Director</h1>
-  <p><strong>Human Intent → Verified Execution</strong></p>
+  <p><strong>Let your AI build. Know what changed.</strong></p>
 </div>
 
 <br />
 
-> **Code Director** is a local-first CLI and MCP verification layer for coding agents. Let your agent build; understand the observed changes, preserved promises and unchecked behavior. It is not a sandbox.
+> **Research preview.** Code Director is an experimental, local-first workflow I use to direct and verify AI coding agents under ordinary API limits. It is not a sandbox, a proven methodology, or a guarantee of software correctness.
 
-Every agent on the market is racing to produce more change per minute. The binding constraint, however, is **how much change a human can afford to trust per minute.** Code Director raises the second number by mechanically discharging most of the reviewer's obligation and honestly naming the remainder.
+AI agents can produce more change than a human can comfortably review. I want to understand what they changed, what stayed the same within the checked coverage, and what still needs judgment — without restricting every implementation decision or adding unnecessary process.
+
+Code Director uses a CLI and MCP tools to capture the agreement, compare observed repository changes against a baseline and run configured checks. The agent remains free to investigate and experiment. The goal is proportionate assurance: use computation where it suffices, and independent reasoning or review where the risks warrant it. This is a workflow in development, not a claim that one approach or one agent is always enough.
+
+**Freedom to experiment. Accountability for change. Honesty about uncertainty.** See the [research notes](research/assurance-preview.md) and [research background](research/research-background.md) for what we are testing and what remains open.
 
 ---
 
@@ -30,7 +34,7 @@ Once installed, you can use the `cdir` command anywhere.
 
 ## 🚀 Quick Usage
 
-The core workflow is driven entirely by the `cdir` CLI. It maps your repository, enforces scope boundaries, and verifies the agent's work. 
+The core workflow is driven entirely by the `cdir` CLI. It can map your repository, evaluate observed scope changes, and run agreed verification checks.
 
 **Basic Manual Flow:**
 1. `cdir index` — builds a structural map of your codebase.
@@ -53,14 +57,14 @@ For the complete command reference and detailed agent setup, see the **[CLI Docu
 
 Code Director operates on two foundational layers:
 
-1. **The Intent Layer**: Formally detects ambiguity before acting and budgets the human's attention. The system establishes whether it actually understood what the human said *before* it writes a single line of code.
-2. **The Verification Layer**: Compiles intent into an enforceable contract — an **Vibe Check** — and reports every outcome with typed evidence. 
+1. **The Intent Layer**: Helps surface material ambiguity and record an agreed goal, expected scope and protected promises before editing.
+2. **The Verification Layer**: Evaluates observed changes against a **Vibe Check** and reports the available evidence. It does not prevent all unauthorized actions or establish every property of the software.
 
-The human states what must be true. The system finds out whether it is. Every change is reported with explicit, typed evidence: what was **Measured**, what was **Proven**, what is merely **Asserted**, and what remains **Unchecked**.
+The human states what must be true. Code Director checks what it can and distinguishes **Measured**, **Proven** (within a structural check), **Asserted** and **Unchecked** evidence. A passing harness is not proof of the free-text goal, nor a complete history of execution.
 
 ## 🏗️ Repository Architecture
 
-This monorepo contains the three pillars of the Code Director ecosystem, alongside the definitive product blueprints.
+This monorepo contains the three pillars of the Code Director ecosystem, alongside the original product blueprints.
 
 ### 📦 Components
 
@@ -72,7 +76,7 @@ This monorepo contains the three pillars of the Code Director ecosystem, alongsi
 
 The theoretical and architectural foundations of this project are detailed in the following documents. Every factual claim carries a citation to a source URL.
 
-* 📖 **[CODE-DIRECTOR-v0.2.md](./CODE-DIRECTOR-v0.2.md)**: The definitive v0.2 product blueprint. Merges the intent layer (doc A) with the verification layer (doc B).
+* 📖 **[CODE-DIRECTOR-v0.2.md](./CODE-DIRECTOR-v0.2.md)**: The historical v0.2 product blueprint. Merges the intent layer (doc A) with the verification layer (doc B).
 * 📄 **[CODE-DIRECTOR.md](./CODE-DIRECTOR.md)**: The original v0.1 research and product blueprint.
 
 ---
@@ -80,9 +84,11 @@ The theoretical and architectural foundations of this project are detailed in th
 ## 📐 Core Principles
 
 1. **Evidence over assertion.** Never claim a behavioral outcome without naming how it was checked.
-2. **The negative space is the contract.** Every task carries an explicit `KEEP` set — what must *not* change. This is enforced, not encouraged.
+2. **Preserve what matters.** Declare `KEEP` and `DENY` promises; test the supported properties and make deviations visible. Do not mistake detection for prevention.
 3. **Format must not manufacture content.** No output contract may require a field the evidence cannot fill.
-4. **Attention is a finite resource.** Optimize for confident decisions per unit of human attention.
+4. **Attention and compute are finite.** Use deterministic tools where sufficient; allocate intelligence and independent review according to risk, complexity and uncertainty.
+5. **No silent redefinition of success.** Reuse evidence only within its stated basis; expose changed checks, approvals and unknowns.
+6. **Research over dogma.** Treat these choices as hypotheses, publish limitations and negative results, and revise the workflow when evidence warrants it.
 
 ---
 

@@ -12,8 +12,7 @@
  * concurrent sessions no longer rewrite one registry wholesale.
  *
  * Status transitions (active → verified/failed) never trip the seal:
- * `status` is excluded from the hash, and saveLock refreshes the entry
- * after every internal write.
+ * `status` is excluded from the hash; ordinary saves never refresh approval.
  *
  * This is a guardrail against convenient shortcuts, not adversarial crypto:
  * the same file-edit tools could rewrite the seal files too. The point is
@@ -81,6 +80,15 @@ export function canonicalLockHash(lock: VibeCheck): string {
   return createHash("sha256").update(stableStringify(rest), "utf8").digest("hex");
 }
 
+/** Bind reusable checks to the verification agreement, not the scope budget.
+ * Scope is rejudged separately; changing a goal or check invalidates reuse. */
+export function verificationContractHash(lock: VibeCheck): string {
+  const { goal, interpretation, accept, keep, verifyCommand, verifyTimeoutMs, verifyCovers } = lock;
+  return createHash("sha256")
+    .update(stableStringify({ goal, interpretation, accept, keep, verifyCommand, verifyTimeoutMs, verifyCovers }), "utf8")
+    .digest("hex");
+}
+
 function writeSealRecord(rootDir: string, id: string, hash: string): void {
   fs.mkdirSync(sealsDir(rootDir), { recursive: true });
   writeFileAtomic(sealRecordPath(rootDir, id), stableStringify({ id, hash }));
@@ -91,7 +99,7 @@ export function sealLock(rootDir: string, lock: VibeCheck): void {
   writeSealRecord(rootDir, lock.id, canonicalLockHash(lock));
 }
 
-/** Refresh an existing seal after an internal write (saveLock); no-op when the Lock was never sealed. */
+/** Explicitly refresh an existing approval seal; ordinary saves must not call this. */
 export function refreshSeal(rootDir: string, lock: VibeCheck): void {
   if (readSeals(rootDir)[lock.id] === undefined) return;
   writeSealRecord(rootDir, lock.id, canonicalLockHash(lock));

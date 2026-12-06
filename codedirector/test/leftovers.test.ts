@@ -169,7 +169,7 @@ test("abandon: an abandoned lock cannot run, its seal still matches, and a repor
   await assert.rejects(runIn(root, lock, "0"), (e: unknown) => e instanceof RunError && /abandoned/.test(e.message));
   const closed = loadLock(root, lock.id)!;
   assert.equal(sealViolation(root, closed), null);
-  assert.equal(readSeals(root)[lock.id], canonicalLockHash(closed), "saving re-pinned the seal");
+  assert.equal(readSeals(root)[lock.id], canonicalLockHash(closed), "explicit abandonment re-pinned an intact approval");
 
   const report = await reportOf(root, lock);
   assert.equal(report.lockId, lock.id, "a report on it works");

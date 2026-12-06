@@ -299,7 +299,7 @@ test("run: internal status transitions (verified/failed) never trip the seal", a
   assert.equal(ok.exitCode, 0);
   const after = loadLock(root, lock.id)!;
   assert.equal(after.status, "verified");
-  // back to active (a new work session): the saveLock refresh keeps the seal valid
+  // back to active (a new work session): status-only writes keep the seal valid
   after.status = "active";
   saveLock(root, after);
   assert.equal(sealViolation(root, loadLock(root, lock.id)!), null);
@@ -311,7 +311,7 @@ test("run: internal status transitions (verified/failed) never trip the seal", a
   assert.equal(sealViolation(root, loadLock(root, lock.id)!), null);
 });
 
-/** Hand-edit a Lock file the way an agent's write tool would — no saveLock, so no seal refresh. */
+/** Hand-edit a Lock file the way an agent's write tool would. */
 function handEdit(root: string, id: string, edit: (yaml: string) => string): void {
   const p = lockPathFor(root, id)!;
   fs.writeFileSync(p, edit(fs.readFileSync(p, "utf8")));
@@ -712,4 +712,23 @@ test("run: the --allow-expand hint is offered only when the scope grew", async (
     stdio: "pipe",
   });
   assert.ok(formatRunReport(denied).includes("--allow-expand"), "scope growth may be accepted, logged");
+});
+
+
+test("run: an agent editing its agreement fails acceptance without overwriting the edit", async () => {
+  const { root, lock } = await setup((l) => { l.keep = []; });
+  const original = loadLock(root, lock.id)!;
+  const edited = { ...original, goal: "replacement goal" };
+  const file = saveLock(root, original);
+  // Produce a valid edited YAML file using the normal serializer, but leave
+  // the approved seal in place. The command writes the edit during its run.
+  const next = saveLock(root, edited);
+  const contents = fs.readFileSync(next, "utf8");
+  saveLock(root, original);
+  const script = `require("fs").writeFileSync(${JSON.stringify(file)}, ${JSON.stringify(contents)})`;
+  const outcome = await runWithLock(root, lock.id, [process.execPath, "-e", script], { stdio: "pipe" });
+  assert.equal(outcome.exitCode, 1);
+  assert.ok(outcome.record.violations.some((v) => v.startsWith("AGREEMENT CHANGED:")));
+  assert.equal(loadLock(root, lock.id)!.goal, "replacement goal");
+  assert.match(sealViolation(root, loadLock(root, lock.id)!) ?? "", /seal mismatch/);
 });

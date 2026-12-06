@@ -14,7 +14,6 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import { VibeCheck } from "./types";
 import { lockFromYaml, lockToYaml } from "./yaml";
-import { refreshSeal } from "./seal";
 import { writeFileAtomic } from "../core/ids";
 
 export function locksDir(rootDir: string): string {
@@ -188,8 +187,7 @@ export function saveLock(rootDir: string, lock: VibeCheck): string {
   // The reservation from nextLockId has done its job: the lock file carries
   // the id now. (No-op for locks saved without an allocation.)
   fs.rmSync(reservePath(rootDir, lock.id), { force: true });
-  // Internal writes (activation, run status transitions) re-pin the seal so
-  // the approved contract stays valid; status is outside the sealed hash.
-  refreshSeal(rootDir, lock);
+  // Approval belongs to explicit activation, not persistence. Status is
+  // excluded from the seal; saving a changed contract must not approve it.
   return target;
 }

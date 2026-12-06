@@ -3,7 +3,10 @@
 Use the canonical `codedirector` skill for repository changes. If it is not
 installed, follow this compact workflow using `cdir` or its MCP tools:
 
-1. Read relevant context; ask only about material ambiguity or risk.
+1. Read relevant context; ask only about material ambiguity or risk. Before
+   editing, choose assurance by risk, complexity and uncertainty. Plan
+   independent checks/review for consequential or uncertain changes; if
+   unavailable, disclose the gap and seek human review. Reassess on discovery.
 2. Draft a Lock with the user's exact words, observable goal, expected
    scope, protected promises and relevant checks. Show the agreement.
    A clear low-risk request already authorizes that exact task; obtain
