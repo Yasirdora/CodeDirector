@@ -8,8 +8,8 @@
  *      git status) to .codedirector/baselines/ — outside the source tree.
  *   4. Execute the command with inherited stdio.
  *   5. Classify every changed file against the Lock; diff the baseline.
- *      Denied / out-of-budget changes are violations (unless --allow-expand,
- *      a logged override). A check the repo requires for a changed file and
+ *      Denied changes always violate the lock; --allow-expand waives only
+ *      budget overruns (a logged override). A check the repo requires for a changed file and
  *      the verifyCommand leaves out is a violation too, and no override.
  *      Nothing is auto-reverted — the human decides.
  *   6. Write the run record to .codedirector/runs/.
@@ -89,7 +89,7 @@ export interface RunRecord {
   budget: BudgetStats;
   keepResults: KeepResult[];
   violations: string[];
-  /** True when --allow-expand downgraded scope violations to logged overrides. */
+  /** True when --allow-expand waived budget overruns (never DENY). */
   allowExpand: boolean;
   /**
    * The tree as the attempt left it, after the checks: repo-relative path ->
@@ -396,7 +396,7 @@ async function runClaimed(
 
   // 4. classify changes against the Lock (delta vs pre-run baseline, not vs HEAD)
   const changed = classifyChanges(rootDir, lock, baseline);
-  const untracked = changedFiles(rootDir, baseline)
+  const untracked = changed
     .filter((c) => c.status === "??" || c.status === "!!")
     .map((c) => c.path);
   const linesChanged = changedLineCount(rootDir, untracked, baseline);
@@ -427,7 +427,8 @@ async function runClaimed(
 
   // One wording, one place: a standalone verify rebuilds these from the same
   // function when it judges this run against a Lock that has since changed.
-  const scope = scopeViolations(changed, budget);
+  const allowExpand = opts.allowExpand === true;
+  const scope = scopeViolations(changed, budget, allowExpand);
   const checks = requiredCheckViolationsForRun(rootDir, changed, lock.verifyCommand, baseline);
   const keepViolations = verification
     ? verification.violations
@@ -435,11 +436,8 @@ async function runClaimed(
         .filter((r) => r.status === "violated")
         .map((r) => `KEEP ${r.kind}: ${r.detail}`);
 
-  const allowExpand = opts.allowExpand === true;
-  // --allow-expand is the logged override for SCOPE growth only; a broken
-  // KEEP clause is never overridden (the rule that gives the Lock teeth), and
-  // neither is a check the repo requires that the verifyCommand leaves out.
-  const violations = allowExpand ? [...checks, ...keepViolations] : [...scope, ...checks, ...keepViolations];
+  // Expansion permits discovery beyond the budget, not changes to protected paths.
+  const violations = [...scope, ...checks, ...keepViolations];
 
   // The tree as this attempt leaves it, after the checks: every file the
   // task baseline now shows, hashed at the state a later report may reuse. A
@@ -551,7 +549,7 @@ export function formatRunReport(outcome: RunOutcome, opts: { brief?: boolean } =
     // --allow-expand accepts scope growth and nothing else: offered for a
     // failed check or a broken promise, it points at an override that
     // cannot help.
-    if (scopeViolations(r.changed, r.budget).length > 0) {
+    if (!r.allowExpand && !r.changed.some((c) => c.class === "denied") && scopeViolations(r.changed, r.budget).length > 0) {
       lines.push(`  cdir run ${r.lockId} --allow-expand -- ...   re-run accepting the expanded scope (logged override)`);
     }
   } else if (r.allowExpand) {

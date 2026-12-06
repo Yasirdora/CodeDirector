@@ -108,6 +108,8 @@ Usage:
                                           tests, output hashes) and emit the
                                           Change Report. Exit 0 only when the
                                           command succeeded AND no violations.
+                                          --allow-expand waives budget overruns,
+                                          never DENY, KEEP or required checks.
                                           --test-timeout overrides the lock's
                                           verifyTimeoutMs (estimated from the verifyCommand) for
                                           tests and verifyCommand. Without a

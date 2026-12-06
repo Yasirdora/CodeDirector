@@ -30,8 +30,8 @@ function plural(n: number, one: string, many?: string): string {
  * One-glance summary, generated from the same data the detail below renders
  * (blueprint's depth principle applied to the product itself). Register:
  * competent colleague. Hard rule: the word "verified" appears only when the
- * report's verdict is verified — which requires zero violations and a
- * successful command.
+ * report's verdict is verified. That verdict concerns recorded checks,
+ * not complete goal achievement or unobserved effects.
  */
 export function summarizeReport(report: ChangeReport): string {
   const sentences: string[] = [];
@@ -39,6 +39,8 @@ export function summarizeReport(report: ChangeReport): string {
   const violatedItems = report.items.filter((i) => i.verdict === "violated");
   const unchecked = report.items.filter((i) => i.verdict === "unchecked");
   const outOfScope = report.changed.filter((c) => c.class !== "in-budget");
+  const scopeFailures = outOfScope.filter((c) => c.class === "denied" ||
+    report.violations.includes(`OUT-OF-BUDGET: ${c.path} is not in budget.files`));
   // A closed lock's tree belongs to the lock that took over; `cdir undo`
   // restores the LATEST checkpoint, which is that lock's. Never offer it here.
   const undoHint = report.closedBy ? "" : "Nothing was reverted — run `cdir undo` to restore.";
@@ -57,14 +59,14 @@ export function summarizeReport(report: ChangeReport): string {
   if (report.verdict === "incomplete") {
     outcome = `Not verified — ${report.incompleteReason ?? "the scope could not be judged"}.`;
   } else if (report.verdict === "verified") {
-    outcome = "Done — verified.";
-  } else if (outOfScope.length > 0) {
-    const first = outOfScope[0];
+    outcome = "No recorded violations — review the evidence and remaining criteria below.";
+  } else if (scopeFailures.length > 0) {
+    const first = scopeFailures.find((c) => c.class === "denied") ?? scopeFailures[0];
     const what =
       first.class === "denied"
         ? `${first.path} is off-limits`
         : `${first.path} was outside the agreed scope`;
-    const more = outOfScope.length > 1 ? ` (${outOfScope.length - 1} more below)` : "";
+    const more = scopeFailures.length > 1 ? ` (${scopeFailures.length - 1} more below)` : "";
     outcome = failure(`Blocked: ${what}${more}.`);
   } else if (violatedItems.length > 0) {
     outcome = failure(`Blocked: ${violatedItems[0].subject} — ${violatedItems[0].detail}.`);
@@ -81,8 +83,8 @@ export function summarizeReport(report: ChangeReport): string {
       const names = report.changed.map((c) => c.path);
       sentences.push(
         names.length <= 3
-          ? `Only ${names.join(", ")} changed, within the agreed scope.`
-          : `${plural(names.length, "file")} changed, all within the agreed scope.`,
+          ? `Observed changes: ${names.join(", ")} (within the agreed scope).`
+          : `Observed ${plural(names.length, "changed file")}, all within the agreed scope.`,
       );
     } else {
       const outside = outOfScope.length === 1 ? "1 was" : `${outOfScope.length} were`;

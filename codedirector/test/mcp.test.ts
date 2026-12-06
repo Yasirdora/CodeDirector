@@ -162,12 +162,12 @@ test("mcp: full workflow — draft, activate, in-budget run, deny violation is a
     assert.ok(!isError(run), resultText(run));
     const runText = resultText(run);
     assert.ok(runText.startsWith(`run ${lockId} succeeded`), runText.slice(0, 120));
-    assert.ok(runText.includes("Done — verified."), "plain summary on top of the report");
-    assert.ok(runText.includes("Only src/math.js changed, within the agreed scope."), runText.slice(0, 400));
+    assert.ok(runText.includes("No recorded violations — review the evidence and remaining criteria below."), "plain summary on top of the report");
+    assert.ok(runText.includes("Observed changes: src/math.js (within the agreed scope)."), runText.slice(0, 400));
 
     // report tool renders the same summary
     const rep = await client.callTool({ name: "report", arguments: { lockId } });
-    assert.ok(resultText(rep).includes("Done — verified."));
+    assert.ok(resultText(rep).includes("No recorded violations — review the evidence and remaining criteria below."));
     const repJson = await client.callTool({ name: "report", arguments: { lockId, format: "json" } });
     const parsed = JSON.parse(resultText(repJson));
     assert.equal(parsed.verdict, "verified");

@@ -89,7 +89,7 @@ test("MCP: 65s verification stays responsive, emits token-scoped liveness, and s
   const result = await run;
   const elapsed = performance.now() - start;
   assert.ok(!result.isError, body(result));
-  assert.match(body(result), /Done — verified/);
+  assert.match(body(result), /No recorded violations/);
   assert.ok(elapsed >= 65000);
   assert.ok(pulses.length >= 13, `only ${pulses.length} liveness notifications`);
   for (let i = 0; i < pulses.length; i++) {

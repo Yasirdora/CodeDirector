@@ -16,8 +16,11 @@ import test from "node:test";
 import { buildIndex } from "../src/core/builder";
 import { RepoIndex } from "../src/core/types";
 import { LOCK_SCHEMA_VERSION, VibeCheck } from "../src/lock/types";
-import { runIsolated, snapshotWorkTree } from "../src/run/tree";
+import { runIsolated, snapshotWorkTree, listHidden, sha256Bytes } from "../src/run/tree";
 import { VerificationItem } from "../src/verify/types";
+import { changedFiles } from "../src/run/classify";
+import type { Baseline } from "../src/run/baseline";
+import { createCheckpoint, undo } from "../src/checkpoint";
 import { verifyWithBaseline } from "../src/verify/verify";
 import { git, makeGitRepo, makeSubfolderDemoGitRepo } from "./helpers";
 
@@ -77,6 +80,17 @@ test("snapshot and put-back of a project in a subfolder of its repo: one prefix 
   assert.equal(prefixAsks(calls), 2, `one for the snapshot, one for the put-back:\n${calls.join("\n")}`);
 });
 
+test("classification: one prefix lookup for many observed changes", () => {
+  const root = makeGitRepo(manyFiles(100));
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  for (const file of Object.keys(manyFiles(100))) fs.appendFileSync(path.join(root, file), "changed\n");
+  const baseline: Baseline = { lockId: "IL-0001", capturedAt: new Date().toISOString(), head, signatures: {}, manifests: {}, gitStatus: "", gitStatusHash: "" };
+  const { result, calls } = withCountedGit(() => changedFiles(root, baseline));
+  assert.equal(result.length, 100);
+  assert.equal(prefixAsks(calls), 1, calls.join("\n"));
+  assert.ok(calls.length <= 6, calls.join("\n"));
+});
+
 // ---------------------------------------------------------------------
 // 2. What the prefix is used for still lands where it should
 
@@ -104,6 +118,28 @@ test("runIsolated in a subfolder project: a dirty file and an untracked file rou
   assert.ok(!fs.existsSync(path.join(sub, "new.txt")), "the probe's new file is removed");
   assert.deepEqual(seen?.restored, ["sub/notes.txt", "sub/src/w14.txt"]);
   assert.deepEqual(seen?.removed, ["sub/new.txt"]);
+});
+
+test("nested root: hidden changes, probe restoration and undo use Git-root paths", () => {
+  const root = makeGitRepo({ "nested/project/hidden.ts": "original\n", "outside.ts": "outside\n" });
+  const sub = path.join(root, "nested", "project");
+  git(root, ["update-index", "--skip-worktree", "nested/project/hidden.ts", "outside.ts"]);
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const hidden = listHidden(sub);
+  assert.deepEqual(hidden.map((h) => h.path).sort(), ["nested/project/hidden.ts", "outside.ts"]);
+  const baseline: Baseline = { lockId: "IL-0001", capturedAt: new Date().toISOString(), head, signatures: {}, manifests: {}, gitStatus: "", gitStatusHash: "", hidden,
+    workTreeHashes: { "outside.ts": sha256Bytes("outside\n"), "nested/project/hidden.ts": sha256Bytes("original\n") }
+  };
+  const file = path.join(sub, "hidden.ts");
+  createCheckpoint(sub);
+  fs.writeFileSync(file, "task change\n");
+  assert.deepEqual(changedFiles(sub, baseline).map((c) => c.path), ["hidden.ts"]);
+  runIsolated(sub, () => { fs.writeFileSync(file, "probe change\n"); });
+  assert.equal(fs.readFileSync(file, "utf8"), "task change\n");
+  assert.equal(listHidden(sub).length, 2);
+  undo(sub);
+  assert.equal(fs.readFileSync(file, "utf8"), "original\n");
+  assert.equal(listHidden(sub).length, 2);
 });
 
 // ---------------------------------------------------------------------
