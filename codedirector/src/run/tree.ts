@@ -85,12 +85,14 @@ export function porcelainAllPaths(line: string): string[] {
 export function listHidden(rootDir: string, prefix: string = gitPrefix(rootDir)): HiddenFile[] {
   let raw = "";
   try {
-    raw = git(rootDir, ["ls-files", "-v"]);
+    // Git defaults to paths relative to the current directory and limits its
+    // listing to that subtree. Scope checks also cover hidden sibling paths.
+    raw = git(rootDir, ["ls-files", "-v", "-z", "--full-name", "--", ":/"]);
   } catch {
     return [];
   }
   const out: HiddenFile[] = [];
-  for (const line of raw.split("\n")) {
+  for (const line of raw.split("\0")) {
     if (line.length < 3) continue;
     const flag = line[0];
     if (flag !== "S" && flag !== "h") continue;
@@ -238,7 +240,7 @@ export function restoreWorkTree(rootDir: string, snap: WorkTreeSnapshot): PutBac
         "update-index",
         h.flag === "S" ? "--no-skip-worktree" : "--no-assume-unchanged",
         "--",
-        h.path,
+        gitToAbsRel(rootDir, h.path, prefix),
       ]);
     } catch {
       /* ignore */
@@ -307,7 +309,7 @@ export function restoreWorkTree(rootDir: string, snap: WorkTreeSnapshot): PutBac
   }
   for (let i = 0; i < stale.length; i += CHECKOUT_BATCH) {
     try {
-      git(rootDir, ["checkout", "HEAD", "--", ...stale.slice(i, i + CHECKOUT_BATCH)]);
+      git(rootDir, ["checkout", "HEAD", "--", ...stale.slice(i, i + CHECKOUT_BATCH).map((p) => gitToAbsRel(rootDir, p, prefix))]);
       restored.push(...stale.slice(i, i + CHECKOUT_BATCH));
     } catch {
       /* ignore */
@@ -321,7 +323,7 @@ export function restoreWorkTree(rootDir: string, snap: WorkTreeSnapshot): PutBac
         "update-index",
         h.flag === "S" ? "--skip-worktree" : "--assume-unchanged",
         "--",
-        h.path,
+        gitToAbsRel(rootDir, h.path, prefix),
       ]);
     } catch {
       /* ignore */

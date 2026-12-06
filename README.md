@@ -6,7 +6,7 @@
 
 <br />
 
-> **Code Director** is a research and product blueprint for an vibe-checked AI agent system. It shifts the paradigm from *generating more code* to *trusting generated code*. 
+> **Code Director** is a local-first CLI and MCP verification layer for coding agents. Let your agent build; understand the observed changes, preserved promises and unchecked behavior. It is not a sandbox.
 
 Every agent on the market is racing to produce more change per minute. The binding constraint, however, is **how much change a human can afford to trust per minute.** Code Director raises the second number by mechanically discharging most of the reviewer's obligation and honestly naming the remainder.
 
@@ -19,7 +19,9 @@ Code Director is packaged as an npm CLI tool. You can install it globally direct
 ```bash
 git clone https://github.com/yasirdora/codedirector.git
 cd codedirector/codedirector
-npm install -g .
+npm ci
+npm run build
+npm link
 ```
 
 Once installed, you can use the `cdir` command anywhere.
@@ -32,12 +34,13 @@ The core workflow is driven entirely by the `cdir` CLI. It maps your repository,
 
 **Basic Manual Flow:**
 1. `cdir index` — builds a structural map of your codebase.
-2. `cdir lock draft "your prompt"` — generates a strict Vibe Check contract.
-3. `cdir lock check` — verifies that an agent didn't modify files outside the contract.
-4. `cdir report` — generates an evidence-based change report after work is complete.
+2. `cdir lock new "your prompt"` — drafts a Vibe Check contract; review its goal, expected scope and protected promises.
+3. `cdir lock activate IL-0001` — validates and seals the authorized contract (use the actual returned ID).
+4. `cdir run IL-0001 -- <command>` — captures the baseline, executes and verifies. For native edits, use `cdir checkpoint IL-0001` first and `cdir verify IL-0001` afterwards.
+5. Read the emitted Change Report; `cdir report IL-0001` retrieves it again if needed.
 
 **Using it with an AI Agent:**
-Code Director is designed to automatically restrict and verify AI agents. You can plug it into any MCP-compatible agent by attaching its MCP server:
+Code Director is designed to verify work from AI agents without requiring a sandbox. You can plug it into any MCP-compatible agent by attaching its MCP server:
 ```bash
 mcp add codedirector -- cdir mcp
 ```
@@ -80,6 +83,16 @@ The theoretical and architectural foundations of this project are detailed in th
 2. **The negative space is the contract.** Every task carries an explicit `KEEP` set — what must *not* change. This is enforced, not encouraged.
 3. **Format must not manufacture content.** No output contract may require a field the evidence cannot fill.
 4. **Attention is a finite resource.** Optimize for confident decisions per unit of human attention.
+
+---
+
+## 🔬 Research Philosophy
+
+Going forward, I would hold Code Director to four standards: intellectual honesty, reproducibility, computational discipline and willingness to abandon our own ideas when evidence contradicts them.
+
+We should never become so attached to our architecture that we stop questioning it.
+
+Code Director is a workflow we use, a hypothesis we investigate, and a tool we improve through evidence. It is not a methodology everyone must follow.
 
 <br />
 

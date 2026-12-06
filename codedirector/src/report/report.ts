@@ -410,14 +410,16 @@ export async function buildReport(
   const mayReuse =
     view === "current" && !opts.run && opts.verification === undefined && opts.reverify !== true;
   let afterState: AfterStateKind | undefined;
-  if (mayReuse && run) {
+  // An expansion is authorized for an observed attempt, not future edits.
+  const checkExpansion = view === "current" && !opts.run && run?.allowExpand === true;
+  if ((mayReuse || checkExpansion) && run) {
     try {
       afterState = attemptAfterState(rootDir, run, taskBaseline, taskBaselineFile);
     } catch {
       afterState = "tree-changed"; // unreadable tree: judge it again
     }
   }
-  const reuse = afterState === "same";
+  const reuse = mayReuse && afterState === "same";
 
   // Another process holds the root. An explicit re-verify is refused (it
   // asked for checks that must not run behind a claim); every other report
@@ -510,10 +512,10 @@ export async function buildReport(
   } else if (opts.run && run) {
     changed = run.changed;
     budget = run.budget;
-    scope = run.allowExpand ? [] : scopeViolations(run.changed, run.budget);
+    scope = scopeViolations(run.changed, run.budget, run.allowExpand);
   } else if (taskBaseline) {
     changed = classifyChanges(rootDir, lock, taskBaseline);
-    const untracked = changedFiles(rootDir, taskBaseline)
+    const untracked = changed
       .filter((c) => c.status === "??" || c.status === "!!")
       .map((c) => c.path);
     const linesChanged = changedLineCount(rootDir, untracked, taskBaseline);
@@ -523,9 +525,8 @@ export async function buildReport(
       maxFiles: lock.budget.maxFiles,
       maxLines: lock.budget.maxLines,
     };
-    // A logged --allow-expand on the latest attempt is the human's recorded
-    // acceptance of scope growth; the fresh view carries it over.
-    scope = run?.allowExpand ? [] : scopeViolations(changed, budget);
+    // Do not carry approval of an expanded attempt into a changed tree.
+    scope = scopeViolations(changed, budget, run?.allowExpand === true && afterState === "same");
   }
 
   // The required checks are judged on whatever `changed` holds, as the

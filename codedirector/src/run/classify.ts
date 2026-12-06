@@ -1,5 +1,5 @@
 /**
- * Change classification: every file the command touched is classified
+ * Change classification: each observed changed file is classified
  * against the Lock — denied, in-budget, or out-of-budget.
  *
  * Deny wins over budget. Classification is a delta against the pre-run
@@ -43,15 +43,14 @@ export interface ClassifiedChange {
   matchedDeny?: string;
 }
 
-function displayPath(rootDir: string, gitPath: string): string {
-  const prefix = gitPrefix(rootDir);
+function displayPath(rootDir: string, gitPath: string, prefix: string): string {
   const rel = toRootRelative(prefix, gitPath);
   if (rel !== null) return rel;
-  return gitToAbsRel(rootDir, gitPath);
+  return gitToAbsRel(rootDir, gitPath, prefix);
 }
 
-function hashGitPath(rootDir: string, gitPath: string): string | null {
-  const abs = path.join(rootDir, gitToAbsRel(rootDir, gitPath));
+function hashGitPath(rootDir: string, gitPath: string, prefix: string): string | null {
+  const abs = path.join(rootDir, gitToAbsRel(rootDir, gitPath, prefix));
   try {
     return sha256Bytes(fs.readFileSync(abs));
   } catch {
@@ -60,7 +59,7 @@ function hashGitPath(rootDir: string, gitPath: string): string | null {
 }
 
 /**
- * Files the run actually touched, as paths relative to rootDir (or ../
+ * Observed changes, as paths relative to rootDir (or ../
  * for writes outside --root). When `baseline` is passed, pre-existing dirt
  * whose bytes did not change is excluded; commits since baseline.head and
  * skip-worktree edits are included.
@@ -76,6 +75,7 @@ export function changedFiles(
 }
 
 function changedFilesVsHead(rootDir: string): Array<{ path: string; status: string }> {
+  const prefix = gitPrefix(rootDir);
   const porcelain = gitStatusPorcelain(rootDir);
   const out: Array<{ path: string; status: string }> = [];
   const seen = new Set<string>();
@@ -84,7 +84,7 @@ function changedFilesVsHead(rootDir: string): Array<{ path: string; status: stri
     const status = line.slice(0, 2).trim();
     for (const p of porcelainLinePaths(line)) {
       if (isCodedirectorState(p)) continue;
-      const rel = displayPath(rootDir, p);
+      const rel = displayPath(rootDir, p, prefix);
       if (seen.has(rel)) continue;
       seen.add(rel);
       out.push({ path: rel, status });
@@ -97,22 +97,27 @@ function changedFilesSinceBaseline(
   rootDir: string,
   baseline: Baseline,
 ): Array<{ path: string; status: string }> {
+  const prefix = gitPrefix(rootDir);
   const hits = new Map<string, string>(); // display path -> status
   // .gitignore files are judged like any other file. They used to be
   // skipped because cdir wrote its own block there; since IL-0020 it never
   // does, and the skip let a run hide what it created (ROADMAP 0.4.6).
   const add = (gitPath: string, status: string) => {
     if (isCodedirectorState(gitPath)) return;
-    const rel = displayPath(rootDir, gitPath);
+    const rel = displayPath(rootDir, gitPath, prefix);
     if (!hits.has(rel)) hits.set(rel, status);
   };
 
   const headNow = currentHead(rootDir);
 
   // 1. Commits since baseline HEAD (catches `git add && git commit` hide).
+  const committed = new Set<string>();
   if (baseline.head && headNow && headNow !== baseline.head) {
     for (const row of nameStatusRange(rootDir, baseline.head, headNow)) {
-      for (const p of row.paths) add(p, row.status);
+      for (const p of row.paths) {
+        add(p, row.status);
+        committed.add(displayPath(rootDir, p, prefix));
+      }
     }
   }
 
@@ -133,7 +138,8 @@ function changedFilesSinceBaseline(
   }
 
   // 4. skip-worktree / assume-unchanged whose bytes moved.
-  const hiddenNow = listHidden(rootDir);
+  const hiddenNow = listHidden(rootDir, prefix);
+  const hiddenNowPaths = new Set(hiddenNow.map((h) => h.path));
   const hiddenThen = new Map((baseline.hidden ?? []).map((h) => [h.path, h.hash]));
   for (const h of hiddenNow) {
     const before = hiddenThen.get(h.path);
@@ -141,8 +147,8 @@ function changedFilesSinceBaseline(
     if (before === undefined && h.hash) add(h.path, "H");
   }
   for (const [p, hash] of hiddenThen) {
-    if (!hiddenNow.some((h) => h.path === p)) {
-      const now = hashGitPath(rootDir, p);
+    if (!hiddenNowPaths.has(p)) {
+      const now = hashGitPath(rootDir, p, prefix);
       if (now !== hash) add(p, "H");
     }
   }
@@ -159,22 +165,14 @@ function changedFilesSinceBaseline(
 
   // Drop pre-existing dirt whose bytes are unchanged AND that was not committed.
   const pre = baseline.workTreeHashes ?? {};
-  const committed = new Set<string>();
-  if (baseline.head && headNow && headNow !== baseline.head) {
-    for (const row of nameStatusRange(rootDir, baseline.head, headNow)) {
-      for (const p of row.paths) committed.add(displayPath(rootDir, p));
-    }
-  }
 
   const out: Array<{ path: string; status: string }> = [];
   for (const [rel, status] of hits) {
-    // Map display path back to a git path for hash lookup: try rel as git path,
-    // and also prefix+rel.
-    const prefix = gitPrefix(rootDir);
-    const gitPath = prefix && !rel.startsWith("..") ? prefix + rel : rel.replace(/^\.\.\//, "");
+    // Map the display path back to the Git root, including nested ../ paths.
+    const gitPath = path.posix.normalize(prefix + rel);
     const preHash = pre[gitPath] ?? pre[rel];
     if (preHash !== undefined && !committed.has(rel)) {
-      const now = hashGitPath(rootDir, gitPath) ?? hashGitPath(rootDir, rel) ?? ABSENT;
+      const now = hashGitPath(rootDir, gitPath, prefix) ?? hashGitPath(rootDir, rel, prefix) ?? ABSENT;
       if (now === preHash) continue; // pre-existing dirt (or deletion), untouched
     }
     out.push({ path: rel, status });
@@ -201,19 +199,19 @@ export function classifyPath(lock: VibeCheck, relPath: string): ClassifiedChange
  * live run, and a standalone verify judging a recorded run again — and two
  * spellings of one verdict would be free to drift apart.
  */
-export function scopeViolations(changed: ClassifiedChange[], budget: BudgetStats): string[] {
+export function scopeViolations(changed: ClassifiedChange[], budget: BudgetStats, allowExpand = false): string[] {
   const out: string[] = [];
   for (const c of changed) {
     if (c.class === "denied") {
       out.push(`DENY: ${c.path} matches deny pattern "${c.matchedDeny}"`);
-    } else if (c.class === "out-of-budget") {
+    } else if (!allowExpand && c.class === "out-of-budget") {
       out.push(`OUT-OF-BUDGET: ${c.path} is not in budget.files`);
     }
   }
-  if (budget.filesChanged > budget.maxFiles) {
+  if (!allowExpand && budget.filesChanged > budget.maxFiles) {
     out.push(`BUDGET: ${budget.filesChanged} files changed > maxFiles ${budget.maxFiles}`);
   }
-  if (budget.linesChanged > budget.maxLines) {
+  if (!allowExpand && budget.linesChanged > budget.maxLines) {
     out.push(`BUDGET: ${budget.linesChanged} lines changed > maxLines ${budget.maxLines}`);
   }
   return out;
@@ -283,8 +281,7 @@ export interface Rejudged {
  * tree that has since moved on; the measured number compared against the
  * current ceiling is the question actually being asked.
  *
- * A run made under `--allow-expand` is rejudged without scope violations,
- * because that is what the override recorded at the time.
+ * A logged expansion waives budget overruns, never explicit DENY clauses.
  */
 export function rejudgeRun(
   run: Pick<RunRecord, "changed" | "budget" | "allowExpand">,
@@ -300,7 +297,7 @@ export function rejudgeRun(
   return {
     changed,
     budget,
-    violations: run.allowExpand ? [] : scopeViolations(changed, budget),
+    violations: scopeViolations(changed, budget, run.allowExpand),
   };
 }
 
@@ -378,7 +375,7 @@ export function changedLineCount(rootDir: string, untrackedPaths: string[], base
       const rel = toRootRelative(prefix, m[3]);
       const preHash = pre[m[3]] ?? (rel !== null ? pre[rel] : undefined);
       if (preHash !== undefined) {
-        const now = hashGitPath(rootDir, m[3]) ?? (rel !== null ? hashGitPath(rootDir, rel) : null) ?? ABSENT;
+        const now = hashGitPath(rootDir, m[3], prefix) ?? (rel !== null ? hashGitPath(rootDir, rel, prefix) : null) ?? ABSENT;
         if (now === preHash) continue; // pre-existing dirt (or deletion), untouched by the run
       }
       total += lineDelta(rootDir, baseline?.treeDir, m[3], preHash, parseInt(m[1], 10) + parseInt(m[2], 10));
@@ -387,10 +384,10 @@ export function changedLineCount(rootDir: string, untrackedPaths: string[], base
     /* no HEAD or git failure — untracked count still reported */
   }
   for (const p of untrackedPaths) {
-    const gitPath = prefix ? prefix + p : p;
+    const gitPath = path.posix.normalize(prefix + p);
     const preHash = pre[gitPath] ?? pre[p];
     if (preHash !== undefined) {
-      const now = hashGitPath(rootDir, gitPath) ?? hashGitPath(rootDir, p) ?? ABSENT;
+      const now = hashGitPath(rootDir, gitPath, prefix) ?? hashGitPath(rootDir, p, prefix) ?? ABSENT;
       if (now === preHash) continue;
       // Already untracked at baseline: no vs-HEAD numstat exists. lineDelta
       // uses the baseline tree copy when there is one (the rules file) and

@@ -330,7 +330,7 @@ test("mcp: lock_draft and lock_activate carry the warnings, and activation still
     const act = await client.callTool({ name: "lock_activate", arguments: { lockId: info.lockId } });
     assert.ok(!(act as { isError?: boolean }).isError, textOf(act));
     const [line, ...warnings] = textOf(act).split("\n");
-    assert.equal(line, `${info.lockId} is now active — execute ONLY via run_locked ${info.lockId}`);
+    assert.equal(line, `${info.lockId} is now active — use run_locked ${info.lockId} or capture a CLI checkpoint before native edits`);
     assert.equal(warnings.length, 1);
     assert.ok(warnings[0].startsWith(`⚠ ${warning}`), warnings[0]);
     assert.equal(loadLock(root, info.lockId)!.status, "active");
@@ -347,7 +347,7 @@ test("mcp: with nothing left behind the answers are what they were", async () =>
     const info = JSON.parse(textOf(draft));
     assert.ok(!("warnings" in info), "no warnings field");
     const act = await client.callTool({ name: "lock_activate", arguments: { lockId: info.lockId } });
-    assert.equal(textOf(act), `${info.lockId} is now active — execute ONLY via run_locked ${info.lockId}`);
+    assert.equal(textOf(act), `${info.lockId} is now active — use run_locked ${info.lockId} or capture a CLI checkpoint before native edits`);
   } finally {
     await close();
   }

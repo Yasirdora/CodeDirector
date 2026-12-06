@@ -18,6 +18,7 @@ import { loadTaskBaseline, rebaseTaskBaseline } from "../src/run/baseline";
 import { VibeCheck } from "../src/lock/types";
 import { formatRunReport, runWithLock, RunError } from "../src/run/run";
 import { runIsolated } from "../src/run/tree";
+import { buildReport } from "../src/report/report";
 import { undo } from "../src/checkpoint";
 import { git, makeDemoGitRepo, makeGitRepo, makeSubfolderDemoGitRepo } from "./helpers";
 
@@ -172,6 +173,34 @@ test("run: --allow-expand logs the override; KEEP violations still fail", async 
   );
   assert.equal(outcome.exitCode, 0, "scope expansion accepted via explicit override");
   assert.equal(outcome.record.allowExpand, true);
+});
+
+test("run: expansion never waives DENY, including all report views", async () => {
+  const { root, lock } = await setup();
+  const outcome = await runWithLock(root, lock.id, [NODE, "-e",
+    append("src/pipeline.ts", "// discovered\n") + ";" + append("src/export.ts", "// denied\n")],
+    { stdio: "pipe", allowExpand: true });
+  assert.equal(outcome.exitCode, 1);
+  assert.ok(outcome.record.violations.some((v) => v.startsWith("DENY:")));
+  assert.ok(!outcome.record.violations.some((v) => v.startsWith("OUT-OF-BUDGET:")));
+  for (const options of [{}, { attempt: 1 }, { run: outcome.record, verification: outcome.record.verification }]) {
+    const report = await buildReport(root, lock.id, options);
+    assert.equal(report.verdict, "failed");
+    assert.ok(report.violations.some((v) => v.startsWith("DENY:")));
+  }
+  assert.ok(!formatRunReport(outcome).includes("--allow-expand"));
+});
+
+test("report: an expanded attempt does not authorize later edits", async () => {
+  const { root, lock } = await setup();
+  const outcome = await runWithLock(root, lock.id, [NODE, "-e", append("src/pipeline.ts", "// discovered\n")],
+    { stdio: "pipe", allowExpand: true });
+  assert.equal(outcome.exitCode, 0);
+  assert.equal((await buildReport(root, lock.id)).verdict, "verified");
+  fs.appendFileSync(path.join(root, "src/pipeline.ts"), "// later edit\n");
+  const changed = await buildReport(root, lock.id);
+  assert.equal(changed.verdict, "failed");
+  assert.ok(changed.violations.some((v) => v.startsWith("OUT-OF-BUDGET:")));
 });
 
 test("run: command failure exits non-zero even without violations", async () => {
@@ -679,7 +708,7 @@ test("run: the --allow-expand hint is offered only when the scope grew", async (
   assert.ok(!formatRunReport(checked).includes("--allow-expand"), "an override cannot help a failed check");
 
   const grew = await setup();
-  const denied = await runWithLock(grew.root, grew.lock.id, [NODE, "-e", append("src/export.ts", "// out\n")], {
+  const denied = await runWithLock(grew.root, grew.lock.id, [NODE, "-e", append("src/pipeline.ts", "// out\n")], {
     stdio: "pipe",
   });
   assert.ok(formatRunReport(denied).includes("--allow-expand"), "scope growth may be accepted, logged");

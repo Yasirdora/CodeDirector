@@ -228,19 +228,15 @@ function withRootParam(schema: Record<string, unknown>): Record<string, unknown>
 }
 
 const WORKFLOW =
-  "Workflow: 0) if the human's request is vague, offer 2–4 concrete directions and ask them to pick — " +
-  "NO tool calls, web searches, or repo scans before they answer; 1) lock_draft with the chosen direction, " +
-  "2) show the proposed scope to the human, " +
-  "3) lock_check then lock_activate, 4) run_locked for ALL file-changing work, 5) report. " +
-  "Never edit files with your own write tools while a Lock is active for the task.";
+  "Understand intent, draft and seal the agreement, capture the baseline, work, then report evidence. " +
+  "Ask only about material ambiguity, sensitive changes or scope expansion; a clear low-risk request authorizes that exact task.";
 
 const TOOLS: ToolDef[] = [
   {
     name: "repo_map",
     description:
       "Ranked map of the repository for a query — the symbols and files most relevant to a task, with anchors. " +
-      "Use only AFTER the human has picked a direction, to draft the Lock — never for open-ended research " +
-      "before scope is agreed. Read-only.",
+      "Use when relevant context is missing; read-only with respect to project code.",
     inputSchema: {
       type: "object",
       properties: {
@@ -281,10 +277,10 @@ const TOOLS: ToolDef[] = [
       "Draft an Intent Lock from the human's request (their words, verbatim). Returns the lock id, the YAML path, " +
       "and the proposed scope. Every anchor comes back defended — the file it came from and the word that put it " +
       "there — and a draft whose anchors are only name fragments, or which all land outside the repo's own " +
-      "language, comes back with confidence \"low\": confirm the territory with the human before you trust the " +
+      "language, comes back with confidence \"low\": resolve the territory from named files or targeted reads; ask if still uncertain. Do not trust the " +
       "budget. Pass the promises with the draft — keep clauses, verifyCommand, accept, budget, deny — so the " +
       "report can verify something. A \"warnings\" field names earlier locks that left changes in the tree: tell " +
-      "the human. ALWAYS show the proposal to the human before activating. " +
+      "the human. Summarize the agreement before activating. " +
       WORKFLOW,
     inputSchema: {
       type: "object",
@@ -343,7 +339,7 @@ const TOOLS: ToolDef[] = [
       "Patch a DRAFT Lock — budget, deny, KEEP clauses, verifyCommand, accept, ceilings — and re-validate it. " +
       "Refuses any Lock that is not a draft: an approved contract changes only through the user's re-approval. " +
       "Provided fields replace what is there; fields left out are untouched. Show the updated scope to the human " +
-      "before activating. " + WORKFLOW,
+      "before activating.",
     inputSchema: {
       type: "object",
       properties: {
@@ -422,7 +418,7 @@ const TOOLS: ToolDef[] = [
   {
     name: "lock_activate",
     description:
-      "Move a draft Lock to active after the human has seen and accepted the proposed scope. " +
+      "Validate and seal a draft Lock within the human’s authorization. " +
       "Only active Locks can run. Refuses when validation fails. Lines marked ⚠ after the answer name earlier " +
       "locks that left changes in the tree: tell the human.",
     inputSchema: {
@@ -446,16 +442,16 @@ const TOOLS: ToolDef[] = [
       saveLock(root, lock);
       sealLock(root, lock); // the approval seals the contract
       const warnings = leftBehindWarnings(root, lockId).map((w) => `⚠ ${w}`);
-      return ok([`${lockId} is now active — execute ONLY via run_locked ${lockId}`, ...warnings].join("\n"));
+      return ok([`${lockId} is now active — use run_locked ${lockId} or capture a CLI checkpoint before native edits`, ...warnings].join("\n"));
     },
   },
   {
     name: "run_locked",
     description:
-      "THE guarded execution path: checkpoint, capture the pre-change baseline, run the command, classify every " +
-      "touched file against the Lock (deny/budget), verify every KEEP clause, and return the Change Report " +
+      "Capture a checkpoint and pre-change baseline, run the command, classify observed " +
+      "changes against the Lock (deny/budget), verify every KEEP clause, and return the Change Report " +
       "(plain summary on top). On violations or a failed command this returns an ERROR — show the report to the " +
-      "human; nothing is auto-reverted (undo is available). " + WORKFLOW,
+      "human; nothing is auto-reverted (undo is available).",
     inputSchema: {
       type: "object",
       properties: {
@@ -482,8 +478,8 @@ const TOOLS: ToolDef[] = [
   {
     name: "report",
     description:
-      "The latest Change Report for a Lock: the plain-language summary, then changed files with their " +
-      "classification, every check with its evidence class, and the Unchecked bucket. Always finish a task with this. " +
+      "The latest Change Report for a Lock: the plain-language summary, then observed changed files with their " +
+      "classification, evidence and Unchecked bucket. Reuse an already emitted report; fetch only if needed. " +
       "While the tree is exactly the last attempt's after-state, its recorded checks are shown and nothing runs; " +
       "pass reverify: true to run the checks again on an explicit request.",
     inputSchema: {

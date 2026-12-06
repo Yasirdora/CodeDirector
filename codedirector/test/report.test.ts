@@ -403,8 +403,8 @@ test("report summary: verified run leads with Done, counts match the detail", as
   });
 
   const summary = summarizeReport(report);
-  assert.ok(summary.startsWith("Done — verified."), `lead: ${summary}`);
-  assert.ok(summary.includes("Only src/math.js changed, within the agreed scope."), summary);
+  assert.ok(summary.startsWith("No recorded violations — review the evidence and remaining criteria below."), `lead: ${summary}`);
+  assert.ok(summary.includes("Observed changes: src/math.js (within the agreed scope)."), summary);
   const held = report.items.filter((i) => i.verdict === "held").length;
   assert.ok(summary.includes(`${held} ${held === 1 ? "promise" : "promises"} held (checked).`), `summary names ${held} held: ${summary}`);
   const unc = report.items.filter((i) => i.verdict === "unchecked").length;
@@ -737,6 +737,6 @@ test("report summary: a closed lock says it is history first, labels the outcome
 
   const verified = summarizeReport(await buildReport(v.root, v.lock.id));
   assert.ok(verified.startsWith(`Shown as last recorded: ${vNext.id} has started since,`), verified);
-  assert.ok(verified.includes("Last recorded: Done — verified."), verified);
+  assert.ok(verified.includes("Last recorded: No recorded violations — review the evidence and remaining criteria below."), verified);
   assert.ok(!verified.includes("cdir undo"), verified);
 });

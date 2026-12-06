@@ -181,8 +181,7 @@ function blobRoot(rootDir: string, id: string): string {
  * of the git work tree — translate via the prefix (walking up with ../ for
  * paths outside rootDir's subtree).
  */
-function gitPathAbs(rootDir: string, gitPath: string): string {
-  const prefix = gitPrefix(rootDir);
+function gitPathAbs(rootDir: string, gitPath: string, prefix: string = gitPrefix(rootDir)): string {
   if (!prefix) return path.join(rootDir, gitPath);
   const rel = toRootRelative(prefix, gitPath);
   if (rel !== null) return path.join(rootDir, rel);
@@ -191,6 +190,7 @@ function gitPathAbs(rootDir: string, gitPath: string): string {
 }
 
 function writeCheckpointBlobs(rootDir: string, id: string): string {
+  const prefix = gitPrefix(rootDir);
   const dir = blobRoot(rootDir, id);
   fs.mkdirSync(dir, { recursive: true });
   const files: string[] = [];
@@ -203,7 +203,7 @@ function writeCheckpointBlobs(rootDir: string, id: string): string {
     const st = line.slice(0, 2);
     for (const p of porcelainLinePaths(line)) {
       if (isCodedirectorState(p)) continue;
-      const abs = gitPathAbs(rootDir, p);
+      const abs = gitPathAbs(rootDir, p, prefix);
       try {
         const data = fs.readFileSync(abs);
         const dest = path.join(dir, "files", p);
@@ -218,14 +218,14 @@ function writeCheckpointBlobs(rootDir: string, id: string): string {
   }
 
   try {
-    const ls = git(rootDir, ["ls-files", "-v"]);
-    for (const line of ls.split("\n")) {
+    const ls = git(rootDir, ["ls-files", "-v", "-z", "--full-name", "--", ":/"]);
+    for (const line of ls.split("\0")) {
       if (line.length < 3) continue;
       const flag = line[0];
       if (flag !== "S" && flag !== "h") continue;
       const p = line.slice(2);
       hidden.push({ path: p, flag });
-      const abs = gitPathAbs(rootDir, p);
+      const abs = gitPathAbs(rootDir, p, prefix);
       try {
         const data = fs.readFileSync(abs);
         const dest = path.join(dir, "files", p);
@@ -246,6 +246,7 @@ function writeCheckpointBlobs(rootDir: string, id: string): string {
 }
 
 function restoreCheckpointBlobs(rootDir: string, id: string): void {
+  const prefix = gitPrefix(rootDir);
   const dir = blobRoot(rootDir, id);
   const metaPath = path.join(dir, "meta.json");
   if (!fs.existsSync(metaPath)) return;
@@ -257,7 +258,7 @@ function restoreCheckpointBlobs(rootDir: string, id: string): void {
         "update-index",
         h.flag === "S" ? "--no-skip-worktree" : "--no-assume-unchanged",
         "--",
-        h.path,
+        path.relative(rootDir, gitPathAbs(rootDir, h.path, prefix)),
       ]);
     } catch {
       /* ignore */
@@ -267,7 +268,7 @@ function restoreCheckpointBlobs(rootDir: string, id: string): void {
   for (const p of meta.files) {
     const src = path.join(dir, "files", p);
     if (!fs.existsSync(src)) continue;
-    const dest = gitPathAbs(rootDir, p);
+    const dest = gitPathAbs(rootDir, p, prefix);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(src, dest);
   }
@@ -278,7 +279,7 @@ function restoreCheckpointBlobs(rootDir: string, id: string): void {
         "update-index",
         h.flag === "S" ? "--skip-worktree" : "--assume-unchanged",
         "--",
-        h.path,
+        path.relative(rootDir, gitPathAbs(rootDir, h.path, prefix)),
       ]);
     } catch {
       /* ignore */
@@ -287,9 +288,10 @@ function restoreCheckpointBlobs(rootDir: string, id: string): void {
 }
 
 function clearSkipFlags(rootDir: string): void {
+  const prefix = gitPrefix(rootDir);
   try {
-    const ls = git(rootDir, ["ls-files", "-v"]);
-    for (const line of ls.split("\n")) {
+    const ls = git(rootDir, ["ls-files", "-v", "-z", "--full-name", "--", ":/"]);
+    for (const line of ls.split("\0")) {
       if (line.length < 3) continue;
       const flag = line[0];
       if (flag !== "S" && flag !== "h") continue;
@@ -298,7 +300,7 @@ function clearSkipFlags(rootDir: string): void {
           "update-index",
           flag === "S" ? "--no-skip-worktree" : "--no-assume-unchanged",
           "--",
-          line.slice(2),
+          path.relative(rootDir, gitPathAbs(rootDir, line.slice(2), prefix)),
         ]);
       } catch {
         /* ignore */
