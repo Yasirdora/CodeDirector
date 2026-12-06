@@ -740,3 +740,22 @@ test("report summary: a closed lock says it is history first, labels the outcome
   assert.ok(verified.includes("Last recorded: No recorded violations — review the evidence and remaining criteria below."), verified);
   assert.ok(!verified.includes("cdir undo"), verified);
 });
+
+
+test("report: a held claim without an artifact is not counted as a supported pass", async () => {
+  const { root, lock } = await setup([]);
+  await runWithLock(root, lock.id, [NODE, "-e", "0"], { stdio: "pipe" });
+  const item: VerificationItem = { source: "keep-clause", clauseKind: "api-unchanged", subject: "unsupported claim", verdict: "held", evidenceClass: "proven", detail: "signature unchanged" };
+  const report = await buildReport(root, lock.id, { verification: { lockId: lock.id, verifiedAt: new Date().toISOString(), items: [item], violations: [], counts: { proven: 1, measured: 0, asserted: 0, unchecked: 0 } } });
+  const summary = summarizeReport(report);
+  assert.doesNotMatch(summary, /promise held \(checked\)/);
+  assert.match(summary, /Goal achievement requires judgment/);
+  assert.match(summary, /unsupported claim — no supported evidence/);
+});
+
+test("report: changed tests are visible as verification review signals", async () => {
+  const { root, lock } = await setup([], (l) => { l.budget.files.push("test/math.test.js"); });
+  const outcome = await runWithLock(root, lock.id, [NODE, "-e", append("test/math.test.js", "// changed check\n")], { stdio: "pipe" });
+  const report = await buildReport(root, lock.id, { run: outcome.record, verification: outcome.record.verification, findings: false });
+  assert.ok(report.findings.some((f) => f.text.includes("Recognized verification inputs changed: test/math.test.js") && f.evidenceClass === "asserted"));
+});

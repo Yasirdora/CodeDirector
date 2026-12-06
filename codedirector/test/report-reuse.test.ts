@@ -14,7 +14,7 @@ import test from "node:test";
 import { buildIndex } from "../src/core/builder";
 import { draftLock } from "../src/lock/draft";
 import { loadLock, saveLock } from "../src/lock/store";
-import { sealLock } from "../src/lock/seal";
+import { canonicalLockHash, readSeals, sealLock, sealViolation } from "../src/lock/seal";
 import { VibeCheck } from "../src/lock/types";
 import { runWithLock } from "../src/run/run";
 import { buildReport, finalizeLockStatus } from "../src/report/report";
@@ -198,4 +198,63 @@ test("report: a recorded failed attempt keeps its verdict on an unchanged tree, 
   assert.equal(report.verdict, "failed", "the verdict is the attempt's");
   assert.equal(runs(marker), 1, "the report ran nothing");
   assert.equal(loadLock(root, lock.id)!.status, "failed");
+});
+
+
+test("report: an approved new verification command cannot reuse an old pass", async () => {
+  const { root, lock, marker } = await setupCheck("always");
+  await runOnce(root, lock.id);
+  const amended = loadLock(root, lock.id)!;
+  amended.verifyCommand = `${JSON.stringify(NODE)} -e "process.exit(1)"`;
+  saveLock(root, amended);
+  sealLock(root, amended);
+
+  const report = await buildReport(root, lock.id);
+  assert.equal(report.checksFrom?.reason, "agreement-changed");
+  assert.equal(report.checksFrom?.reused, false);
+  assert.equal(report.verdict, "failed");
+  assert.equal(runs(marker), 1, "old command did not run again");
+});
+
+test("report: a scope-only amendment reuses evidence but rejudges scope", async () => {
+  const { root, lock, marker } = await setupCheck("once");
+  await runOnce(root, lock.id);
+  const amended = loadLock(root, lock.id)!;
+  amended.deny = ["src/math.js"];
+  saveLock(root, amended);
+  sealLock(root, amended);
+  const report = await buildReport(root, lock.id);
+  assert.equal(report.checksFrom?.reused, true);
+  assert.equal(runs(marker), 1);
+  assert.equal(report.verdict, "failed");
+  assert.ok(report.violations.some((v) => v.startsWith("DENY:")));
+});
+
+test("report: old records with no verification agreement hash are not reused", async () => {
+  const { root, lock, marker } = await setupCheck("always");
+  const outcome = await runOnce(root, lock.id);
+  const record = JSON.parse(fs.readFileSync(outcome.recordPath, "utf8"));
+  delete record.verificationContractSha256;
+  fs.writeFileSync(outcome.recordPath, JSON.stringify(record));
+  const report = await buildReport(root, lock.id);
+  assert.equal(report.checksFrom?.reason, "agreement-changed");
+  assert.equal(runs(marker), 2);
+});
+
+test("report: ordinary saves and cached reports cannot approve modified agreements", async () => {
+  const { root, lock, marker } = await setupCheck("always");
+  await runOnce(root, lock.id);
+  const approved = loadLock(root, lock.id)!;
+  const approvedHash = canonicalLockHash(approved);
+  const oldReport = await buildReport(root, lock.id);
+  approved.goal = "different goal";
+  saveLock(root, approved);
+  assert.equal(readSeals(root)[lock.id], approvedHash);
+  assert.match(sealViolation(root, approved) ?? "", /seal mismatch/);
+  await assert.rejects(() => buildReport(root, lock.id), /seal mismatch/);
+  assert.throws(() => finalizeLockStatus(root, oldReport), /seal mismatch/);
+  assert.equal(runs(marker), 1);
+  // A real approval cannot make a report of the old agreement current.
+  sealLock(root, approved);
+  assert.throws(() => finalizeLockStatus(root, oldReport), /changed since the report/);
 });

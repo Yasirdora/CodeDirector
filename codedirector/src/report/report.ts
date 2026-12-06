@@ -27,6 +27,7 @@ import { defaultDomains, DomainRegistry } from "../domain/registry";
 import { VibeCheck } from "../lock/types";
 import { languageOf } from "../lock/draft";
 import { loadLock, saveLock } from "../lock/store";
+import { canonicalLockHash, sealViolation, verificationContractHash } from "../lock/seal";
 import { uncommittedAmong } from "../lock/leftovers";
 import { BudgetStats, latestRunRecord, listRunRecords, RunRecord } from "../run/run";
 import {
@@ -77,7 +78,7 @@ export interface ChecksSource {
   /** True = the attempt's recorded checks were shown; false = the checks ran now. */
   reused: boolean;
   /** Why the checks ran now, when they did ("running": another process holds the root). */
-  reason?: "reverify" | "tree-changed" | "no-checks" | "no-after-hashes" | "baseline-moved" | "no-baseline" | "running";
+  reason?: "reverify" | "tree-changed" | "no-checks" | "no-after-hashes" | "baseline-moved" | "no-baseline" | "running" | "agreement-changed";
 }
 
 export interface Finding {
@@ -90,6 +91,8 @@ export interface Finding {
 export interface ChangeReport {
   schemaVersion: 1;
   lockId: string;
+  /** Agreement used for the current report, checked again before saving status. */
+  lockSha256?: string;
   /** verified = nothing violated · incomplete = judged, but the scope reference is missing · failed otherwise. */
   verdict: "verified" | "failed" | "incomplete";
   /** Which snapshot this report describes: the current tree, or a recorded attempt. */
@@ -263,7 +266,7 @@ function hashAt(rootDir: string, relPath: string): string | null {
 }
 
 /** What the live tree is, relative to the last attempt's recorded after-state. */
-type AfterStateKind = "same" | "no-checks" | "no-after-hashes" | "baseline-moved" | "no-baseline" | "tree-changed";
+type AfterStateKind = "same" | "no-checks" | "no-after-hashes" | "baseline-moved" | "no-baseline" | "tree-changed" | "agreement-changed";
 
 /**
  * Whether the tree is exactly the after-state the attempt left.
@@ -271,15 +274,16 @@ type AfterStateKind = "same" | "no-checks" | "no-after-hashes" | "baseline-moved
  * "Exactly" is two facts: every file the attempt is responsible for still
  * holds the bytes the record kept for it (a deleted path is still absent),
  * and the live delta against the task baseline names no file the attempt was
- * not already answerable for. A record without checks or without after-hashes,
- * or a task baseline that has moved since (a rebase, or a tampered file),
- * cannot prove the state and re-verifies as before.
+ * not already answerable for. Missing records, a moved task baseline or
+ * a changed verification agreement invalidate reuse. This compares observed
+ * repository state, not untracked external inputs or runtime environment.
  */
 function attemptAfterState(
   rootDir: string,
   run: RunRecord,
   taskBaseline: Baseline | null,
   taskBaselineFile: string,
+  lock: VibeCheck,
 ): AfterStateKind {
   if (!run.verification) return "no-checks";
   const hashes = run.afterHashes;
@@ -294,6 +298,8 @@ function attemptAfterState(
     return "baseline-moved";
   }
   if (!run.baselineSha256 || run.baselineSha256 !== baselineNow) return "baseline-moved";
+  if (run.verificationContractSha256 !== verificationContractHash(lock) ||
+      run.violations.some((v) => v.startsWith("AGREEMENT CHANGED:"))) return "agreement-changed";
 
   // The attempt answers for what it changed and for whatever its checks left
   // behind (the hashes were taken after the ladder ran).
@@ -386,6 +392,13 @@ export async function buildReport(
   const view: ChangeReport["view"] =
     (opts.attempt !== undefined && !opts.run) || closedBy !== null ? "attempt" : "current";
 
+  // Reusing an old pass must not bypass the approval check in verifyLock.
+  // Historical receipts remain readable and cannot update the lock status.
+  if (view === "current") {
+    const seal = sealViolation(rootDir, lock);
+    if (seal) throw new ReportError(seal);
+  }
+
   // An explicit re-verify of a closed lock is refused: the checks would run
   // against a tree that now holds the next lock's work, and anything they
   // found would be written back as this lock's verdict. Refused before the
@@ -414,7 +427,7 @@ export async function buildReport(
   const checkExpansion = view === "current" && !opts.run && run?.allowExpand === true;
   if ((mayReuse || checkExpansion) && run) {
     try {
-      afterState = attemptAfterState(rootDir, run, taskBaseline, taskBaselineFile);
+      afterState = attemptAfterState(rootDir, run, taskBaseline, taskBaselineFile, lock);
     } catch {
       afterState = "tree-changed"; // unreadable tree: judge it again
     }
@@ -543,6 +556,22 @@ export async function buildReport(
     const index = opts.index ?? (await buildIndex(rootDir, { domains })).index;
     findings = [...computeFindings(index, changed, domains), ...staleBuildFindings(rootDir, changed)];
   }
+  // No extra index, model call or test execution. These are review signals,
+  // not proof that the checks were weakened, or an exhaustive inventory.
+  const reviewDomains = opts.domains ?? defaultDomains();
+  const manifestNames = new Set(reviewDomains.dependencyManifests().map((m) => path.basename(m.path)));
+  const verificationPaths = changed.map((c) => c.path).filter((p) =>
+    isTestFile(p, reviewDomains) || manifestNames.has(path.basename(p)) ||
+    /(?:^|\/)(?:\.codedirector\/checks\.yaml|\.github\/workflows\/[^/]+)$/.test(p),
+  );
+  if (verificationPaths.length > 0) {
+    const shown = verificationPaths.slice(0, 5).join(", ");
+    const more = verificationPaths.length > 5 ? ` (+${verificationPaths.length - 5} more)` : "";
+    findings.push({ text: `Recognized verification inputs changed: ${shown}${more}. Review check intent independently; passing checks alone do not establish unchanged coverage.`, evidenceClass: "asserted" });
+  }
+  if (view === "attempt" && run && run.verificationContractSha256 !== verificationContractHash(lock)) {
+    findings.push({ text: "Historical checks belong to a different or unrecorded verification agreement; do not use them to establish the current goal.", evidenceClass: "asserted" });
+  }
   // Always named, whatever else is: files were moved aside.
   findings.push(...(verification.putBack ?? []).map(putBackFinding));
 
@@ -551,8 +580,8 @@ export async function buildReport(
   // run: a closed lock names the lock that took the tree over, `--attempt N`
   // names the attempt.
   const incompleteReason =
-    busy && recorded === undefined && running !== undefined
-      ? `${describeClaim(running)} — its checks are not recorded yet; follow it with \`cdir report ${lockId}\``
+    busy && running !== undefined
+      ? `${describeClaim(running)} — current checks are not complete; follow it with \`cdir report ${lockId}\``
       : view === "current" && !taskBaseline
       ? `no task baseline for ${lockId} — scope could not be judged; run \`cdir run\` or \`cdir checkpoint ${lockId}\` first`
       : view === "attempt" && run && !run.verification
@@ -566,7 +595,10 @@ export async function buildReport(
             .join("; ")}${unrunnable.length > 2 ? `; +${unrunnable.length - 2} more` : ""}`
         : undefined;
 
-  const violations = [...scope, ...checks, ...verification.violations];
+  // Agreement integrity belongs to the attempt itself, not the current budget.
+  const attemptIntegrity = view === "attempt" || opts.run || reuse || busy
+    ? (run?.violations ?? []).filter((v) => v.startsWith("AGREEMENT CHANGED:")) : [];
+  const violations = [...scope, ...checks, ...verification.violations, ...attemptIntegrity];
   // The recorded command outcome is an attempt's history. It decides the
   // verdict only when this report IS that attempt — an explicit attempt view,
   // or the live run's own report. A current-tree re-verification judges the
@@ -609,6 +641,7 @@ export async function buildReport(
   return {
     schemaVersion: 1,
     lockId: lock.id,
+    lockSha256: canonicalLockHash(lock),
     verdict,
     view,
     utterance: lock.utterance,
@@ -656,6 +689,13 @@ export function finalizeLockStatus(rootDir: string, report: ChangeReport): VibeC
   if (report.running) return lock;
   // A lock closed by `cdir lock abandon` stays closed, whatever a report finds.
   if (lock.status === "abandoned") return lock;
+  const seal = sealViolation(rootDir, lock);
+  if (seal) throw new ReportError(seal);
+  if (report.lockSha256 !== canonicalLockHash(lock)) {
+    throw new ReportError(`lock ${lock.id} changed since the report was generated — run the report again`);
+  }
+  // A draft is not approved by generating a report.
+  if (lock.status === "draft") return lock;
   lock.status = report.verdict;
   saveLock(rootDir, lock);
   return lock;

@@ -29,7 +29,7 @@ import { createCheckpoint, Checkpoint } from "../checkpoint";
 import { VibeCheck } from "../lock/types";
 import { defaultDomains, DomainRegistry } from "../domain/registry";
 import { loadLock, saveLock } from "../lock/store";
-import { sealViolation } from "../lock/seal";
+import { canonicalLockHash, sealViolation, verificationContractHash } from "../lock/seal";
 import { signatureHash } from "../lock/check";
 import {
   appearedManifests,
@@ -83,6 +83,8 @@ export interface RunRecord {
   baselinePath: string;
   /** sha256 of the baseline file at capture time — tamper detection. */
   baselineSha256?: string;
+  /** Verification agreement used by this attempt; absent in legacy records. */
+  verificationContractSha256?: string;
   /** Where the task baseline came from when this attempt first used it ("captured" · "legacy:<file>"). */
   taskBaselineSource?: string;
   changed: ClassifiedChange[];
@@ -437,7 +439,18 @@ async function runClaimed(
         .map((r) => `KEEP ${r.kind}: ${r.detail}`);
 
   // Expansion permits discovery beyond the budget, not changes to protected paths.
+  // The working agent can edit its own agreement. Record that fact instead
+  // of overwriting it with the original lock during the status write.
+  let agreementChanged = true;
+  try {
+    const currentLock = loadLock(rootDir, lock.id);
+    agreementChanged = !currentLock || currentLock.status !== lock.status ||
+      canonicalLockHash(currentLock) !== canonicalLockHash(lock) || sealViolation(rootDir, currentLock) !== null;
+  } catch {
+    // Missing or malformed lock: keep the attempt's evidence, never rewrite it.
+  }
   const violations = [...scope, ...checks, ...keepViolations];
+  if (agreementChanged) violations.push("AGREEMENT CHANGED: lock or approval changed during the attempt; review before accepting.");
 
   // The tree as this attempt leaves it, after the checks: every file the
   // task baseline now shows, hashed at the state a later report may reuse. A
@@ -461,6 +474,7 @@ async function runClaimed(
     checkpoint,
     baselinePath: path.relative(rootDir, baselinePath),
     baselineSha256,
+    verificationContractSha256: verificationContractHash(lock),
     ...(task.source !== "existing" ? { taskBaselineSource: task.source } : {}),
     changed,
     budget,
@@ -486,7 +500,7 @@ async function runClaimed(
   // The Lock's status reflects the latest verdict: everything passed →
   // verified; a violation or a failed command → failed; otherwise an
   // unfinished declared check → incomplete.
-  if (opts.updateStatus !== false) {
+  if (opts.updateStatus !== false && !agreementChanged) {
     lock.status =
       commandExit === 0 && violations.length === 0
         ? unrunnable.length > 0
@@ -536,7 +550,10 @@ export function formatRunReport(outcome: RunOutcome, opts: { brief?: boolean } =
   }
   if (r.violations.length > 0) {
     if (opts.brief) {
-      lines.push(``, `${r.violations.length} violation(s) — listed in the Change Report below.`);
+      // A damaged/edited agreement may prevent the follow-up report from loading.
+      const integrity = r.violations.filter((v) => v.startsWith("AGREEMENT CHANGED:"));
+      for (const v of integrity) lines.push(`  ✗ ${v}`);
+      lines.push(``, `${r.violations.length} violation(s) — ${integrity.length ? "see run record and Change Report." : "listed in the Change Report below."}`);
     } else {
       lines.push(``, `VIOLATIONS (${r.violations.length}):`);
       for (const v of r.violations) lines.push(`  ✗ ${v}`);

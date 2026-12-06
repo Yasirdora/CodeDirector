@@ -35,7 +35,7 @@ import { draftLock, parseKeepClause, LOW_CONFIDENCE_FLAG, type DraftOptions } fr
 import { DEFAULT_VERIFY_TIMEOUT_MS } from "./lock/types";
 import { getProfile, mergeDraftOptions, PROFILE_NAMES } from "./lock/profiles";
 import { listLocks, loadLock, saveLock } from "./lock/store";
-import { sealLock } from "./lock/seal";
+import { sealLock, sealViolation } from "./lock/seal";
 import { checkLock } from "./lock/check";
 import { lastRunPaths, leftBehindWarnings, uncommittedAmong } from "./lock/leftovers";
 import { CHECKS_FILE, checksNeededBy, joinRuns, loadChecks } from "./config/checks";
@@ -398,9 +398,13 @@ async function lockCommand(root: string, positional: string[], flags: Map<string
       const lock = loadLock(root, id);
       if (!lock) fail(`no such lock: ${id}`);
       if (lock.status === "abandoned") fail(`lock ${id} is already abandoned`);
+      // Closing an intact approved lock is explicit; never approve an already
+      // modified agreement merely because its owner abandons it.
+      const reseal = lock.status !== "draft" && sealViolation(root, lock) === null;
       lock.status = "abandoned";
       lock.assumptions.push({ text: `abandoned: ${reason}`, source: "user", confirmed: true });
       saveLock(root, lock);
+      if (reseal) sealLock(root, lock);
       const lines = [`${id} is now abandoned — it cannot run again (${reason})`];
       // Closing a lock leaves the tree as it is. What the lock changed is the owner's to keep or drop.
       const left = uncommittedAmong(root, lastRunPaths(root, id));

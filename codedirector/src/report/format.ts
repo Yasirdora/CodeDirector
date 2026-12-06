@@ -35,7 +35,7 @@ function plural(n: number, one: string, many?: string): string {
  */
 export function summarizeReport(report: ChangeReport): string {
   const sentences: string[] = [];
-  const held = report.items.filter((i) => i.verdict === "held");
+  const held = report.items.filter((i) => i.verdict === "held" && (i.evidenceClass === "proven" || i.evidenceClass === "measured") && i.artifactRef);
   const violatedItems = report.items.filter((i) => i.verdict === "violated");
   const unchecked = report.items.filter((i) => i.verdict === "unchecked");
   const outOfScope = report.changed.filter((c) => c.class !== "in-budget");
@@ -99,8 +99,11 @@ export function summarizeReport(report: ChangeReport): string {
     sentences.push(`${plural(held.length, "promise")} held (checked).`);
   }
 
-  // 4. What still needs a human (unchecked claims + acceptance criteria).
-  const judgmentItems = [...unchecked.map((i) => i.reason ?? i.detail), ...report.accept];
+  // 4. A passing harness is not proof of the free-text user goal.
+  sentences.push("Goal achievement requires judgment beyond the recorded checks.");
+  const unsupported = report.items.filter((i) => i.verdict === "held" && !held.includes(i));
+  const judgmentItems = [...unchecked.map((i) => i.reason ?? i.detail),
+    ...unsupported.map((i) => `${i.subject} — no supported evidence of a pass`), ...report.accept];
   if (judgmentItems.length > 0) {
     const named = judgmentItems.slice(0, 2).join("; ");
     const more = judgmentItems.length > 2 ? `; +${judgmentItems.length - 2} more` : "";
@@ -144,6 +147,8 @@ export function checksSourceLine(source: NonNullable<ChangeReport["checksFrom"]>
       return `Attempt ${source.attempt} (${clock}) recorded no checks — checks re-run now`;
     case "no-after-hashes":
       return `Attempt ${source.attempt} (${clock}) recorded no after-state hashes — checks re-run now`;
+    case "agreement-changed":
+      return `Verification agreement changed or was not recorded for attempt ${source.attempt} (${clock}) — checks re-run now`;
     case "baseline-moved":
       return `The task baseline moved since attempt ${source.attempt} (${clock}) — checks re-run now`;
     case "no-baseline":
@@ -238,7 +243,7 @@ export function formatReport(report: ChangeReport): string {
   // The Unchecked bucket is always visible — naming it honestly is the feature.
   lines.push(``);
   if (unchecked.length === 0) {
-    lines.push(`Unchecked: none — every claim had a runnable check`);
+    lines.push(`Unchecked: no unchecked items recorded (not a claim of complete coverage)`);
   } else {
     lines.push(`Unchecked (${unchecked.length}) — named, not silently dropped:`);
     for (const i of unchecked) {
@@ -339,7 +344,7 @@ export function formatReportMarkdown(report: ChangeReport): string {
   lines.push(`## Unchecked`);
   lines.push(``);
   if (unchecked.length === 0) {
-    lines.push(`None — every claim had a runnable check.`);
+    lines.push(`No unchecked items recorded (not a claim of complete coverage).`);
   } else {
     for (const i of unchecked) {
       lines.push(`- ? **${i.subject}** — ${i.reason ?? i.detail}${i.steps ? ` — times: ${stepTimesLine(i.steps)}` : ""}`);

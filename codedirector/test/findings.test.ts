@@ -105,5 +105,7 @@ test("findings: a package manifest is not behaviour, so it gets no 'no test file
     ["App/Model.swift", "Pkg/Package.swift"],
     'const f=require("fs");f.appendFileSync("App/Model.swift","// x\\n");f.appendFileSync("Pkg/Package.swift","// x\\n")',
   );
-  assert.deepEqual(findings, []);
+  assert.equal(findings.length, 1);
+  assert.match(findings[0], /Recognized verification inputs changed: Pkg\/Package\.swift/);
+  assert.doesNotMatch(findings[0], /no test file references/);
 });
