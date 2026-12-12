@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "samples": 2,
+  "timeout_seconds": 3,
+  "max_bytes": 262144,
+  "cases": [
+    {"id":"search-order","method":"GET","path":"/search?q=invoice","ignore":[]},
+    {"id":"reader-permissions","method":"GET","path":"/permissions","ignore":[]},
+    {"id":"documents","method":"GET","path":"/documents","ignore":[]},
+    {"id":"health","method":"GET","path":"/health","ignore":["/requestCounter"]}
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "codedirector",
-  "version": "0.4.5",
+  "version": "0.4.6-rc.1",
   "description": "Contract/verification layer around coding agents: structural index, blast radius, Vibe Check, scope enforcement, evidence-classed change reports.",
   "license": "MIT",
   "type": "commonjs",
@@ -19,7 +19,8 @@
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --liftoff-only --test dist/test/*.test.js",
     "eval": "npm run build && node dist/eval/run.js",
-    "cdir": "node --liftoff-only dist/src/cli.js"
+    "cdir": "node --liftoff-only dist/src/cli.js",
+    "demo": "node scripts/demo.cjs"
   },
   "engines": {
     "node": ">=20"

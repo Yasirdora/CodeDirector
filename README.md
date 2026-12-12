@@ -2,6 +2,9 @@
   <img src="codedirector/brand/logo.svg" width="200" alt="Code Director logo" />
   <h1>Code Director</h1>
   <p><strong>Let your AI build. Know what changed.</strong></p>
+  <a href="https://github.com/Yasirdora/CodeDirector/actions/workflows/ci.yml"><img src="https://github.com/Yasirdora/CodeDirector/actions/workflows/ci.yml/badge.svg" alt="Core CI"></a>
+  <a href="https://github.com/Yasirdora/CodeDirector/actions/workflows/behavior-lab.yml"><img src="https://github.com/Yasirdora/CodeDirector/actions/workflows/behavior-lab.yml/badge.svg" alt="Behavioral research CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </div>
 
 <br />
@@ -16,40 +19,96 @@ Code Director uses a CLI and MCP tools to capture the agreement, compare observe
 
 ---
 
-## ⚡ Installation
+## See it work
 
-Code Director is packaged as an npm CLI tool. You can install it globally directly from the repository:
+A coding agent should be able to change the implementation without silently changing the agreement. Below is an excerpt from a **real run** of `npm run demo` (after `npm run build` in `codedirector/`). The agreement allows a change to `src/preview.cjs` only, forbids `src/export.cjs` and promises that the export output stays identical. The simulated agent fixes the preview but also edits the export:
+
+```text
+CHANGE REPORT · IL-0001 · verdict: FAILED
+Said   "Render lowercase preview; preserve export"
+Goal   Preview renders lowercase; export output stays identical
+
+Changed files (2 changed · budget 2/1 files, 4/400 lines):
+  ✗ src/export.cjs  DENIED (matches "src/export.cjs")
+  ✓ src/preview.cjs  in-budget
+
+Violations (3):
+  ✗ DENY: src/export.cjs matches deny pattern "src/export.cjs"
+  ✗ BUDGET: 2 files changed > maxFiles 1
+  ✗ KEEP output-unchanged: output changed: sha256 0cbfb0019c41… → 779904b8efe4…
+
+Checks (violations first):
+  ✗ measured output-unchanged · node src/export.cjs — output changed: sha256 0cbfb0019c41… → 779904b8efe4…
+  ✓ measured verifyCommand · node test/check.cjs — verifyCommand passed: node test/check.cjs
+
+Nothing was reverted automatically — you decide:
+  cdir undo            restore the checkpoint
+```
+
+The same demo also runs the in-scope version of the change, which is reported as `VERIFIED`. It uses the built CLI on disposable Git repositories; no agent, API key, LLM or real project is needed. CI runs it on every push and keeps the full output as a workflow artifact. Paths and timestamps are omitted above; the report also lists unchecked rungs and the acceptance criteria a human still judges.
+
+The optional [Behavioral Verification Lab](research/behavior-lab/README.md) explores a separate question, recording how a local HTTP app responds before a change and comparing afterwards. Run `python3 research/behavior-lab/demo.py` to see it; it is research, not part of the CLI.
+
+## Install and try the core CLI
+
+Prerequisites: Git, Node.js 22 or 24 recommended (the package declares Node ≥20), and npm. The core suite targets Linux and macOS; Windows support is not established. The optional Python lab has its own Linux/macOS/Windows CI matrix.
 
 ```bash
-git clone https://github.com/yasirdora/codedirector.git
-cd codedirector/codedirector
+git clone https://github.com/Yasirdora/CodeDirector.git
+cd CodeDirector/codedirector
 npm ci
 npm run build
-npm link
+npm run demo
+npm link  # optional, makes cdir available on PATH
 ```
 
-Once installed, you can use the `cdir` command anywhere.
+Open your own **Git repository** only after trying the disposable demo. From that repository, draft a specific agreement (adjust the example paths for your project):
 
----
-
-## 🚀 Quick Usage
-
-The core workflow is driven entirely by the `cdir` CLI. It can map your repository, evaluate observed scope changes, and run agreed verification checks.
-
-**Basic Manual Flow:**
-1. `cdir index` — builds a structural map of your codebase.
-2. `cdir lock new "your prompt"` — drafts a Vibe Check contract; review its goal, expected scope and protected promises.
-3. `cdir lock activate IL-0001` — validates and seals the authorized contract (use the actual returned ID).
-4. `cdir run IL-0001 -- <command>` — captures the baseline, executes and verifies. For native edits, use `cdir checkpoint IL-0001` first and `cdir verify IL-0001` afterwards.
-5. Read the emitted Change Report; `cdir report IL-0001` retrieves it again if needed.
-
-**Using it with an AI Agent:**
-Code Director is designed to verify work from AI agents without requiring a sandbox. You can plug it into any MCP-compatible agent by attaching its MCP server:
 ```bash
-mcp add codedirector -- cdir mcp
+cdir lock new "Improve preview responsiveness; preserve export" \
+  --goal "Faster preview, unchanged export output" \
+  --budget-files src/preview.ts --deny src/export.ts
 ```
 
-For the complete command reference and detailed agent setup, see the **[CLI Documentation](./codedirector/README.md)**.
+Review the generated YAML file, replace the draft assumptions and placeholders, and add appropriate `KEEP` clauses and a real verification command. The CLI proposes scope; it cannot infer all the user's intended behavior. Then use the returned ID:
+
+```bash
+cdir lock check IL-0001
+cdir lock activate IL-0001
+cdir checkpoint IL-0001
+# Let your agent investigate and edit using its usual tools.
+cdir verify IL-0001
+```
+
+Alternatively, `cdir run IL-0001 -- <command>` wraps an executable command, captures its baseline and emits the Change Report. `cdir report IL-0001` retrieves the report. An unchanged observed tree may reuse recorded checks; use `cdir verify` after external inputs change. Passing checks establish only the properties they actually exercise.
+
+### Connect a coding agent
+
+Configure your MCP-capable client to launch the installed `cdir mcp` command. For clients that accept an `mcpServers` JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "codedirector": { "command": "cdir", "args": ["mcp"] }
+  }
+}
+```
+
+The config location and syntax depend on your client; see [agent setup and CLI reference](codedirector/README.md), [Claude Code](codedirector/integrations/claude/CLAUDE.md) or [Gemini CLI](codedirector/integrations/gemini/README.md). The [agent skill](codedirector/skills/codedirector/SKILL.md) explains when to use the tools. No model API is required by the CLI itself. Avoid an additional sandbox or unnecessary orchestration; choose independent review when the risk warrants it.
+
+### Try the research lab without npm
+
+Python 3.10+ and its standard library are enough:
+
+```bash
+cd research/behavior-lab  # from the repository root
+python3 -m unittest -v
+python3 demo.py
+python3 experiment.py
+python3 external_experiment.py
+```
+
+The lab discovers candidate local GET/HEAD scenarios from OpenAPI and compares reviewed observations. It is opt-in and separate from the npm package. See [the research design and limitations](research/behavior-lab/RESEARCH.md).
 
 ---
 
@@ -68,9 +127,9 @@ This monorepo contains the three pillars of the Code Director ecosystem, alongsi
 
 ### 📦 Components
 
-* 🛡️ **[`codedirector/`](./codedirector/)**: The core CLI package. This contains the scope enforcement mechanisms, the verification engine, and the Vibe Check model.
+* 🛡️ **[`codedirector/`](./codedirector/)**: The core CLI package. This contains observed scope classification, the verification engine, and the Vibe Check model.
 * 🔬 **[`intent-experiment/`](./intent-experiment/)**: The testbed and evaluation harness. This environment runs the experimental loops for intent clarification, measuring how well the system detects ambiguity and asks clarifying questions.
-* 📚 **[`research/`](./research/)**: The foundational research dossiers. Includes a deep market landscape study of 16 existing tools and comprehensive academic/open-source technical surveys.
+* 📚 **[`research/`](./research/)**: The foundational research dossiers. Includes prior-art studies, the assurance preview, and the optional [Behavioral Verification Lab](research/behavior-lab/README.md).
 
 ### 📜 Blueprints
 
@@ -109,6 +168,12 @@ Code Director is a workflow we use, a hypothesis we investigate, and a tool we i
 ## ⚖️ Disclaimer
 
 This software is provided "as is", without warranty of any kind, express or implied. The author and contributors assume no responsibility or liability for any errors, issues, data loss, or consequences resulting from its use. Users are solely responsible for evaluating, testing, and verifying any operations or changes made with this tool.
+
+## Release status and contributing
+
+The package version is `0.4.6-rc.1`, a research-preview release candidate. A version number is not a certification; see the [release checklist](docs/release-preview.md) for what must pass before publishing. The CI badges show workflow status, not proof of software correctness.
+
+Reproductions, small focused patches, independent evaluations and negative results are welcome. Explain the behavior or risk, show a failing case where possible, and report which checks you actually ran. Please keep dependency and inference overhead proportionate to the problem.
 
 ## 📄 License
 

@@ -1,0 +1,60 @@
+{
+  "target": "CPython http.server.SimpleHTTPRequestHandler",
+  "controls": [
+    {
+      "control": "unchanged",
+      "expected_exit": 0,
+      "observed_exit": 0,
+      "counts": {
+        "matched": 2,
+        "changed": 0,
+        "inconclusive": 0
+      }
+    },
+    {
+      "control": "JSON formatting and unobserved file timestamp",
+      "expected_exit": 0,
+      "observed_exit": 0,
+      "counts": {
+        "matched": 2,
+        "changed": 0,
+        "inconclusive": 0
+      }
+    },
+    {
+      "control": "JSON value change",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 1,
+        "changed": 1,
+        "inconclusive": 0
+      }
+    },
+    {
+      "control": "asset content change",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 1,
+        "changed": 1,
+        "inconclusive": 0
+      }
+    },
+    {
+      "control": "missing asset / HTTP status change",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 1,
+        "changed": 1,
+        "inconclusive": 0
+      }
+    }
+  ],
+  "expected_outcomes_observed": 5,
+  "total_controls": 5,
+  "local_http_requests": 24,
+  "model_api_calls": 0,
+  "limitation": "External server implementation; controlled synthetic files and mutations, not an independent real-application regression benchmark."
+}

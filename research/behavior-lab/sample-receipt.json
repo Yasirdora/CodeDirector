@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "counts": {
+    "matched": 3,
+    "changed": 1,
+    "inconclusive": 0
+  },
+  "cases": [
+    {
+      "id": "documents",
+      "state": "matched",
+      "differences": [],
+      "difference_count": 0,
+      "truncated": false
+    },
+    {
+      "id": "health",
+      "state": "matched",
+      "differences": [],
+      "difference_count": 0,
+      "truncated": false
+    },
+    {
+      "id": "reader-permissions",
+      "state": "matched",
+      "differences": [],
+      "difference_count": 0,
+      "truncated": false
+    },
+    {
+      "id": "search-order",
+      "state": "changed",
+      "differences": [
+        {
+          "field": "body",
+          "path": "/results/0/id",
+          "change": "modified"
+        },
+        {
+          "field": "body",
+          "path": "/results/0/rank",
+          "change": "modified"
+        },
+        {
+          "field": "body",
+          "path": "/results/1/id",
+          "change": "modified"
+        },
+        {
+          "field": "body",
+          "path": "/results/1/rank",
+          "change": "modified"
+        }
+      ],
+      "difference_count": 4,
+      "truncated": false
+    }
+  ],
+  "coverage": "Selected requests, repeated samples, status, three headers and observed response bodies only; matching does not establish correctness or universal preservation.",
+  "ignored_json_paths": {
+    "health": [
+      "/requestCounter"
+    ]
+  }
+}

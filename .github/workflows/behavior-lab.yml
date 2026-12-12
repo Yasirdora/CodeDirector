@@ -1,0 +1,29 @@
+name: Behavioral verification research
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  behavior-lab:
+    name: Lab / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: research/behavior-lab
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+      - run: python experiment.py
+      - run: python external_experiment.py
+      - run: python demo.py

@@ -1,0 +1,13 @@
+Baseline: search-order=stable, reader-permissions=stable, documents=stable, health=stable
+Candidate: ranking regression
+  matched      documents
+  matched      health
+  matched      reader-permissions
+  changed      search-order
+    modified: /results/0/id
+    modified: /results/0/rank
+    modified: /results/1/id
+    modified: /results/1/rank
+Observed: 3 matched, 1 changed, 0 inconclusive
+Comparison exit: 1 (difference detected; not automatically a regression verdict)
+Coverage: selected requests and response properties only.
