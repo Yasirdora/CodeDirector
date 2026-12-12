@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+baseline*.json
+candidates*.json

@@ -1,6 +1,33 @@
 # Changelog
 
-## Unreleased — research preview and proportionate assurance
+## 0.4.6-rc.1 — research preview candidate
+
+- Publish the opt-in Behavioral Verification Lab: local HTTP scenario discovery,
+  repeated observations, differential receipts, explicit exclusions and baseline
+  integrity binding. No model calls or added npm dependencies.
+- Reject ambiguous Content-Length and unsupported/conflicting Transfer-Encoding
+  rather than treating repeatable ambiguous responses as stable evidence.
+- Add actual CLI-driven lab demo, two framing regression cases, and a cross-target
+  experiment using CPython's static-file handler with synthetic inputs.
+- Streamline onboarding and add CI badges, reproducible core CLI demonstration,
+  updated Node 24-based GitHub Actions, a Linux/macOS core matrix and a separate
+  Linux/macOS/Windows lab matrix. Platform support is pending CI results.
+- Align npm manifest and lockfile version metadata. No dependency changes.
+
+The candidate includes the two earlier sets of changes below. The lab tests and
+controlled experiments are local evidence only; core build and cross-platform
+CI must pass before publishing. See [release checklist](docs/release-preview.md).
+
+## Unreleased — behavioral verification research lab
+
+- Add an optional standard-library Python prototype for local HTTP characterization,
+  candidate discovery from OpenAPI and differential observations. Bind baselines
+  to the reviewed manifest and verifier; report matches, differences and uncertainty
+  separately. No core CLI/schema change, agent API calls or npm dependencies.
+- Include a synthetic reference service, reproducible controls, regression tests,
+  limitations and independent CI job. Not a general behavior-discovery system.
+
+### Included — research preview and proportionate assurance
 
 - Position Code Director as an evolving workflow, not a finished methodology.
   Select assurance before implementation by risk, complexity and uncertainty;
@@ -15,9 +42,9 @@
 - Clearly separate goal judgment from checked promises; unsupported held
   claims are not counted as evidenced passes. Flag changes to recognized
   verification inputs as review signals, not proof of weakened tests.
-- Add research notes and regression coverage. No new dependencies or version bump.
+- Add research notes and regression coverage. No new dependencies in that iteration.
 
-## Unreleased — lean execution and accountable changes
+### Included — lean execution and accountable changes
 
 - Reduce unnecessary clarification, repeated mapping and duplicate report requests.
   A clear, low-risk request authorizes that exact task; protected changes and
@@ -39,7 +66,7 @@
   Existing Lock/report schemas and CLI commands remain unchanged.
 - Add regression cases and GitHub Actions for the existing build/test suite.
 
-No dependency additions or version bump. The full suite must pass before
+No dependency additions in that iteration. The full suite must pass before
 publishing a release. Code Director is not a security sandbox or a complete
 activity recorder: transient edits, external effects and some ignored paths
 are outside the observed final delta.

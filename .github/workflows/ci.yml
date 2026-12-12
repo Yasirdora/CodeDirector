@@ -6,17 +6,39 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: Core / ${{ matrix.os }} / Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: '22'
+          - os: ubuntu-latest
+            node: '24'
+          - os: macos-latest
+            node: '22'
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
       run:
         working-directory: codedirector
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: '22'
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
           cache: npm
           cache-dependency-path: codedirector/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - name: Run real CLI demonstration
+        run: npm run --silent demo | tee demo-output.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cli-demo-${{ matrix.os }}-node${{ matrix.node }}
+          path: codedirector/demo-output.txt
+          if-no-files-found: error
+          retention-days: 14

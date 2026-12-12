@@ -95,12 +95,13 @@ Two honesty limits worth knowing:
 ## Install
 
 ```sh
-npm install
+npm ci
 npm run build
+npm run demo  # disposable Git fixture; no LLM
 npm link        # optional: puts `cdir` on your PATH
 ```
 
-Requires Node ≥ 20. No native builds: parsing is pure WASM.
+Requires Node ≥ 20; Node 22 or 24 recommended. Parsing uses WASM. The demonstration uses the built CLI on disposable Git repositories; Linux/macOS are the core CI targets. Windows core support is not established.
 
 ## Use it with an AI agent
 
@@ -141,7 +142,7 @@ indefinitely. Check timeouts still apply to verification probes. Worker
 errors return errors, never success. Other tools still run on the parent
 thread; a large indexing request in another worktree can delay liveness.
 
-Agent CLI CLI setup — add to `~/.agents/mcp.json`:
+Example MCP configuration (use the path documented by your client):
 
 ```json
 {

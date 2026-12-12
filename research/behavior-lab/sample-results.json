@@ -1,0 +1,87 @@
+{
+  "controls": [
+    {
+      "variant": "before",
+      "expected_exit": 0,
+      "observed_exit": 0,
+      "counts": {
+        "matched": 4,
+        "changed": 0,
+        "inconclusive": 0
+      },
+      "elapsed_ms": 16.5
+    },
+    {
+      "variant": "key-reorder",
+      "expected_exit": 0,
+      "observed_exit": 0,
+      "counts": {
+        "matched": 4,
+        "changed": 0,
+        "inconclusive": 0
+      },
+      "elapsed_ms": 16.3
+    },
+    {
+      "variant": "ranking-regression",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 3,
+        "changed": 1,
+        "inconclusive": 0
+      },
+      "elapsed_ms": 17.1
+    },
+    {
+      "variant": "permission-regression",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 3,
+        "changed": 1,
+        "inconclusive": 0
+      },
+      "elapsed_ms": 16.2
+    },
+    {
+      "variant": "additive-change",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 3,
+        "changed": 1,
+        "inconclusive": 0
+      },
+      "elapsed_ms": 15.8
+    },
+    {
+      "variant": "status-regression",
+      "expected_exit": 1,
+      "observed_exit": 1,
+      "counts": {
+        "matched": 3,
+        "changed": 1,
+        "inconclusive": 0
+      },
+      "elapsed_ms": 15.8
+    },
+    {
+      "variant": "missing-mask",
+      "expected_exit": 2,
+      "observed_exit": 2,
+      "counts": {
+        "matched": 3,
+        "changed": 0,
+        "inconclusive": 1
+      },
+      "elapsed_ms": 15.8
+    }
+  ],
+  "expected_outcomes_observed": 7,
+  "total_controls": 7,
+  "local_http_requests": 64,
+  "model_api_calls": 0,
+  "elapsed_ms": 131.2,
+  "limitation": "Synthetic controls designed with the detector; not an independent benchmark or general regression detection rate."
+}
