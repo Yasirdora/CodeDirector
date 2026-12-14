@@ -13,7 +13,7 @@
 
 AI agents can produce more change than a human can comfortably review. I want to understand what they changed, what stayed the same within the checked coverage, and what still needs judgment — without restricting every implementation decision or adding unnecessary process.
 
-Code Director uses a CLI and MCP tools to capture the agreement, compare observed repository changes against a baseline and run configured checks. The agent remains free to investigate and experiment. The goal is proportionate assurance: use computation where it suffices, and independent reasoning or review where the risks warrant it. This is a workflow in development, not a claim that one approach or one agent is always enough.
+Code Director is a CLI (with optional MCP tools) that captures the agreement, compares observed repository changes against a baseline and runs configured checks. The agent remains free to investigate and experiment. The goal is proportionate assurance: use computation where it suffices, and independent reasoning or review where the risks warrant it.
 
 **Freedom to experiment. Accountability for change. Honesty about uncertainty.** See the [research notes](research/assurance-preview.md) and [research background](research/research-background.md) for what we are testing and what remains open.
 
@@ -80,11 +80,22 @@ cdir checkpoint IL-0001
 cdir verify IL-0001
 ```
 
-Alternatively, `cdir run IL-0001 -- <command>` wraps an executable command, captures its baseline and emits the Change Report. `cdir report IL-0001` retrieves the report. An unchanged observed tree may reuse recorded checks; use `cdir verify` after external inputs change. Passing checks establish only the properties they actually exercise.
+Alternatively, `cdir run IL-0001 -- <command>` wraps an executable command, captures its baseline and emits the Change Report. `cdir report IL-0001` retrieves the report. An unchanged observed tree may reuse recorded checks; use `cdir verify` after external inputs change.
 
-### Connect a coding agent
+## How an agent uses it
 
-Configure your MCP-capable client to launch the installed `cdir mcp` command. For clients that accept an `mcpServers` JSON configuration:
+The agent runs the same CLI from its shell; an MCP server is optional. Give it the [agent skill](codedirector/skills/codedirector/SKILL.md) (or the [Claude Code notes](codedirector/integrations/claude/CLAUDE.md)), and a change goes like this:
+
+1. **You ask** for the change in your own words.
+2. **The agent drafts the agreement** from them with `cdir lock new "<your words>" --goal … --budget-files … --deny … --keep … --verify-command …` and shows you the goal, scope and promises. A clear low-risk request already authorizes that exact task, so there is no second yes; sensitive work or wider scope needs your explicit approval.
+3. **The agent works as usual:** `cdir lock activate ID`, `cdir checkpoint ID`, its own edits, then `cdir verify ID`.
+4. **You read the Change Report:** what changed, which promises held and what is unchecked.
+
+**What it costs.** In a small pilot (9 paired tasks), directed runs used 72% more tokens and reached 9/9 correct outcomes against 7/9 without Code Director. Neither group recorded unintended edits, so the pilot is not evidence that it prevents regressions, and the leaner current workflow has not yet been benchmarked. [Data and limitations](intent-experiment/EXPERIMENT.md).
+
+### Optional: MCP tools
+
+If your client prefers MCP, `cdir mcp` offers the same workflow as tools. For clients that accept an `mcpServers` JSON configuration:
 
 ```json
 {
@@ -94,9 +105,9 @@ Configure your MCP-capable client to launch the installed `cdir mcp` command. Fo
 }
 ```
 
-The config location and syntax depend on your client; see [agent setup and CLI reference](codedirector/README.md), [Claude Code](codedirector/integrations/claude/CLAUDE.md) or [Gemini CLI](codedirector/integrations/gemini/README.md). The [agent skill](codedirector/skills/codedirector/SKILL.md) explains when to use the tools. No model API is required by the CLI itself. Avoid an additional sandbox or unnecessary orchestration; choose independent review when the risk warrants it.
+The config location and syntax depend on your client; see [agent setup and CLI reference](codedirector/README.md) or [Gemini CLI](codedirector/integrations/gemini/README.md). No model API is required by the CLI itself.
 
-### Try the research lab without npm
+## Try the research lab without npm
 
 Python 3.10+ and its standard library are enough:
 
@@ -112,69 +123,24 @@ The lab discovers candidate local GET/HEAD scenarios from OpenAPI and compares r
 
 ---
 
-## 🧭 The Core Thesis
+## What's in this repo
 
-Code Director operates on two foundational layers:
+- [`codedirector/`](./codedirector/): the CLI package — observed scope classification, the verification engine and the agreement (Lock) model. Full reference: [codedirector/README.md](codedirector/README.md).
+- [`intent-experiment/`](./intent-experiment/): the evaluation harness, measuring how well the system detects ambiguity and asks clarifying questions.
+- [`research/`](./research/): research dossiers, prior-art studies, the assurance preview and the optional [Behavioral Verification Lab](research/behavior-lab/README.md).
 
-1. **The Intent Layer**: Helps surface material ambiguity and record an agreed goal, expected scope and protected promises before editing.
-2. **The Verification Layer**: Evaluates observed changes against a **Vibe Check** and reports the available evidence. It does not prevent all unauthorized actions or establish every property of the software.
-
-The human states what must be true. Code Director checks what it can and distinguishes **Measured**, **Proven** (within a structural check), **Asserted** and **Unchecked** evidence. A passing harness is not proof of the free-text goal, nor a complete history of execution.
-
-## 🏗️ Repository Architecture
-
-This monorepo contains the three pillars of the Code Director ecosystem, alongside the original product blueprints.
-
-### 📦 Components
-
-* 🛡️ **[`codedirector/`](./codedirector/)**: The core CLI package. This contains observed scope classification, the verification engine, and the Vibe Check model.
-* 🔬 **[`intent-experiment/`](./intent-experiment/)**: The testbed and evaluation harness. This environment runs the experimental loops for intent clarification, measuring how well the system detects ambiguity and asks clarifying questions.
-* 📚 **[`research/`](./research/)**: The foundational research dossiers. Includes prior-art studies, the assurance preview, and the optional [Behavioral Verification Lab](research/behavior-lab/README.md).
-
-### 📜 Blueprints
-
-The theoretical and architectural foundations of this project are detailed in the following documents. Every factual claim carries a citation to a source URL.
-
-* 📖 **[CODE-DIRECTOR-v0.2.md](./CODE-DIRECTOR-v0.2.md)**: The historical v0.2 product blueprint. Merges the intent layer (doc A) with the verification layer (doc B).
-* 📄 **[CODE-DIRECTOR.md](./CODE-DIRECTOR.md)**: The original v0.1 research and product blueprint.
-
----
-
-## 📐 Core Principles
-
-1. **Evidence over assertion.** Never claim a behavioral outcome without naming how it was checked.
-2. **Preserve what matters.** Declare `KEEP` and `DENY` promises; test the supported properties and make deviations visible. Do not mistake detection for prevention.
-3. **Format must not manufacture content.** No output contract may require a field the evidence cannot fill.
-4. **Attention and compute are finite.** Use deterministic tools where sufficient; allocate intelligence and independent review according to risk, complexity and uncertainty.
-5. **No silent redefinition of success.** Reuse evidence only within its stated basis; expose changed checks, approvals and unknowns.
-6. **Research over dogma.** Treat these choices as hypotheses, publish limitations and negative results, and revise the workflow when evidence warrants it.
-
----
-
-## 🔬 Research Philosophy
-
-Going forward, I would hold Code Director to four standards: intellectual honesty, reproducibility, computational discipline and willingness to abandon our own ideas when evidence contradicts them.
-
-We should never become so attached to our architecture that we stop questioning it.
-
-Code Director is a workflow we use, a hypothesis we investigate, and a tool we improve through evidence. It is not a methodology everyone must follow.
-
-<br />
-
-*For detailed instructions on running the tools, reproducing the experiments, or reviewing the market studies, please navigate to the specific `README.md` files located inside each sub-directory.*
-
----
-
-## ⚖️ Disclaimer
-
-This software is provided "as is", without warranty of any kind, express or implied. The author and contributors assume no responsibility or liability for any errors, issues, data loss, or consequences resulting from its use. Users are solely responsible for evaluating, testing, and verifying any operations or changes made with this tool.
+The thesis, core principles, research philosophy and original blueprints are in [docs/principles.md](docs/principles.md).
 
 ## Release status and contributing
 
-The package version is `0.4.6-rc.1`, a research-preview release candidate. A version number is not a certification; see the [release checklist](docs/release-preview.md) for what must pass before publishing. The CI badges show workflow status, not proof of software correctness.
+The package version is `0.4.6-rc.1`, a research-preview release candidate; see the [release checklist](docs/release-preview.md) for what must pass before publishing.
 
 Reproductions, small focused patches, independent evaluations and negative results are welcome. Explain the behavior or risk, show a failing case where possible, and report which checks you actually ran. Please keep dependency and inference overhead proportionate to the problem.
 
-## 📄 License
+## Disclaimer
+
+This software is provided "as is", without warranty of any kind, express or implied. The author and contributors assume no responsibility or liability for any errors, issues, data loss, or consequences resulting from its use. Users are solely responsible for evaluating, testing, and verifying any operations or changes made with this tool.
+
+## License
 
 MIT. See [LICENSE](LICENSE).
